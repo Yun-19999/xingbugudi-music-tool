@@ -1,15 +1,22 @@
 # 听谱 · 星布谷地生成简谱和自动演奏工具
 
-[下载 2.0.0](https://github.com/Yun-19999/xingbugudi-music-tool/releases/tag/v2.0.0) · [所有版本](https://github.com/Yun-19999/xingbugudi-music-tool/releases)
+[下载 2.0.1](https://github.com/Yun-19999/xingbugudi-music-tool/releases/tag/v2.0.1) · [所有版本](https://github.com/Yun-19999/xingbugudi-music-tool/releases)
 
 | 平台 | 下载文件 | 功能 |
 | --- | --- | --- |
-| Windows x64 | `TingPu-Windows-x64-2.0.0.zip` | 纯转谱、编辑、试听和导出，不模拟键盘 |
-| Android 8.0 及以上 | `TingPu-Android-2.0.0.apk` | 本地转谱、曲库、乐器试听和浮窗自动演奏 |
+| Windows x64 | `TingPu-Windows-x64-2.0.1.zip` | 纯转谱、编辑、试听和导出，不模拟键盘 |
+| Android 8.0 及以上 | `TingPu-Android-2.0.1.apk` | 本地转谱、曲库、乐器试听和浮窗自动演奏 |
 
-Windows 解压后运行「听谱-自动转谱版.exe」，需要 Microsoft Edge。主程序可独立快速转谱。要使用本地人声分析，可另装 ROSVOT 模型包。将解压得到的 `ROSVOT` 文件夹放在 EXE 旁边，重新打开听谱。
+Windows 解压后运行「听谱-自动转谱版.exe」，需要 Microsoft Edge。主程序可独立快速转谱。要使用本地人声分析，可沿用 [2.0.0 版 ROSVOT 模型包](https://github.com/Yun-19999/xingbugudi-music-tool/releases/download/v2.0.0/TingPu-ROSVOT-2.0.0-Windows-x64.zip)。将解压得到的 `ROSVOT` 文件夹放在 EXE 旁边，重新打开听谱。
 
 Android 公开版内置《昔链》、Moon Halo、《我不曾忘记》、TruE 的独奏与合奏谱，另有《昔链》实奏接续谱。保留乐器采样，不含四首歌曲的原曲录音。点曲名可试听和演奏。重新转谱请自行导入本地音频或视频。旧版升级建议先导出谱码，使用同一签名的 APK 覆盖安装。旧谱关联的内置原曲不再提供。
+
+## 2.0.1 更新
+
+- 竖笛参考持续音高选调，减少抢拍和鼓点引起的重复吹奏。
+- 吉他独奏优先跟随清晰的主旋律，合奏选和弦时兼顾持续期间的旋律音。
+- 沙锤和小军鼓根据高低频起音及强弱拍分工，减少同时敲击。
+- 四轨合奏共用主旋律的调性和时间轴。已保存的谱不会自动改写，想对比新版效果，可重新导入音频转谱并另存。
 
 ## 转谱与演奏
 

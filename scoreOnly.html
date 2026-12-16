@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>听谱 · 自动转谱版 2.0.0</title>
+<title>听谱 · 自动转谱版 2.0.1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f5f6;color:#193237;font:15px/1.6 "Microsoft YaHei",sans-serif}
 main,header{width:min(1120px,94%);margin:auto}header,.row,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -55,7 +55,7 @@ dialog::backdrop{background:#09283277}
 #editor>.row.hint{min-height:24px}
 
 </style>
-<header><strong>♫　听谱</strong> 自动转谱版 2.0.0 <small class="push">本地运行　·　离线转谱</small><small style="width:100%;text-align:right;color:#426862">工具作者星空码MG7XQFMI支持作者请为作者的岛点赞谢谢</small></header>
+<header><strong>♫　听谱</strong> 自动转谱版 2.0.1 <small class="push">本地运行　·　离线转谱</small><small style="width:100%;text-align:right;color:#426862">工具作者星空码MG7XQFMI支持作者请为作者的岛点赞谢谢</small></header>
 <main>
 <div class="row" style="margin-bottom:16px"><b id="currentName"></b><small id="notice" role="status"></small>
 <button class="push" id="newSong">新建</button><button id="saveLocal" class="primary">保存</button><button id="duplicate">另存为</button><button id="manage">乐谱管理器</button></div>
@@ -311,6 +311,22 @@ function fluteOnsetVoice(vocal,cursor,t,root){
  }
  return voice
 }
+// The attack window also covers the tail of the preceding note.
+// A sustained neighbour is not an ornament unless both fundamentals
+// can be heard together across at least 80 ms of overlapping analysis windows.
+function adjacentFluteTone(frames,t,max,n,main){
+ const bin=k=>3*(72+scaleSteps[k-1]-50)
+ let run=0,longest=0,both=0
+ const left=Math.max(0,Math.round(t/.04)-5)
+ for(let j=left;j<frames.length&&j*.04<t+.21;j++){
+  const f=frames[j],audible=f.volume>max*.065
+  run=audible&&f.notes[0]===n&&f.matches[0]>=.54?run+1:0
+  longest=Math.max(longest,run)
+  both=audible&&Math.abs(j*.04-t)<.1&&f.concert?.[bin(n)]>.23&&f.concert[bin(main)]>.23?both+1:0
+  if(both>=3)return false
+ }
+ return longest>=3
+}
 function addFluteAccents(result,line,unit){
  const cells=line.match(/[1-7][̣̇]?|[0_—-]/g)||[]
  const {frames,max}=result
@@ -380,7 +396,7 @@ function addFluteAccents(result,line,unit){
    const sung=voice[scaleSteps[n-1]]
    const glide=fromPrevious&&sung>.38
    if(direct){
-    if(strength<.51)continue
+    if(strength<.51||adjacentFluteTone(frames,t,max,n,main))continue
    }else{
     if(!glide||d>5||strength<.38)continue
    }
@@ -1719,7 +1735,30 @@ function markRegisters(frames,cells,unit,max,key=0){
   }
  }
 }
-function melodyGrid(grid,cells,unit){
+// Broadband percussion should not reattack a sounding key. In a
+// well-supported narrow register check the pitch itself at the event.
+// This gate is disabled for ambiguous registers and short unknown clips.
+function toneRestart(result,i,n,unit,key){
+ const plan=result&&stableRegister(result)
+ if(!plan||plan.root!==key)return true
+ const bin=(plan.base+scaleSteps[n-1]-50)*3
+ const {frames,max}=result
+ if(bin<0||bin>=frames[0].concert.length)return true
+ const centre=Math.round(i*unit/.04),radius=Math.min(2,Math.floor(unit/.08))
+ const tone=k=>{
+  const f=frames[k]
+  return f?f.concert[bin]*f.volume:0
+ }
+ let loud=0
+ for(let j=centre-radius;j<=centre+radius;j++){
+  const now=Math.max(tone(j),tone(j+1))
+  loud=Math.max(loud,now)
+  const prior=Math.min(tone(j-1),tone(j-2))
+  if(now>max*.078&&now>prior*1.48&&tone(j+1)>max*.042)return true
+ }
+ return loud<max*.04&&frames[centre]?.voice===plan.base+scaleSteps[n-1]
+}
+function melodyGrid(grid,cells,unit,result=null,key=0){
  const choices=[]
  for(const [i,g] of grid.entries()){
   const values=g.lead.map((v,j)=>v+.2*(grid[i-1]?.lead[j]||0)+.2*(grid[i+1]?.lead[j]||0))
@@ -1759,7 +1798,7 @@ function melodyGrid(grid,cells,unit){
   if(!n)continue
   const repeat=!grid[i].focus&&(grid[i].attack>2.8||grid[i].transient>.44)&&(i-start)*unit>=.16
   const playedAgain=grid[i].focus&&grid[i].restrike===grid[i].pitch&&(i-start)*unit>=.18
-  if(n!==choices[i-1]||repeat||playedAgain){cells[i]=String(n);start=i}
+  if(n!==choices[i-1]||(repeat||playedAgain)&&toneRestart(result,i,n,unit,key)){cells[i]=String(n);start=i}
   else cells[i]='-'
  }
 }
@@ -2530,13 +2569,35 @@ function bandGrid(result,cells,unit,root,events){
 }
 // Rank potential attacks first, then space them out without moving their
 // times. This prevents a weak transient from stealing a nearby downbeat.
-function spacedAttacks(candidates,unit,seconds,count){
+// A few milliseconds over the spacing threshold must not halve a
+// steady rhythm. Permit only adjacent pairs from a run of at least
+// three equally spaced, independently strong, beat-aligned transients.
+function pulseAttacks(candidates,unit,seconds,grid,kind){
+ const stride=Math.ceil(seconds/unit-1e-7)-1
+ if(stride<1||stride*unit<seconds*.89)return spacedAttacks(candidates,unit,seconds,grid.length)
+ const strong=new Set()
+ for(const {i} of candidates){
+  const g=grid[i]
+  if(g.hit<.72)continue
+  if(kind===2?g.onBeat:kind===3?g.snap>=.72:g.air>=.72)strong.add(i)
+ }
+ const edges=new Set()
+ for(const i of strong){
+  const a=i-stride,b=i+stride
+  if(!strong.has(a)||!strong.has(b))continue
+  if(![a,i,b].some(j=>grid[j].onBeat||grid[j].between))continue
+  edges.add(a);edges.add(i)
+ }
+ return spacedAttacks(candidates,unit,seconds,grid.length,edges)
+}
+function spacedAttacks(candidates,unit,seconds,count,edges=null){
  const busy=new Uint8Array(count),out=[]
  const distance=Math.ceil(seconds/unit-1e-7)
  for(const v of candidates.sort((a,b)=>b.score-a.score||a.i-b.i)){
   if(busy[v.i])continue
   out.push(v.i)
-  busy.fill(1,Math.max(0,v.i-distance+1),Math.min(count,v.i+distance))
+  const lo=v.i-distance+1,hi=v.i+distance-1
+  busy.fill(1,Math.max(0,lo+(edges?.has(lo)?1:0)),Math.min(count,hi+(edges?.has(v.i)?0:1)))
  }
  return out.sort((a,b)=>a-b)
 }
@@ -2679,11 +2740,12 @@ function modelGuitar(grid,unit,backing,events,root){
      (attack?.56:0)+(g.onBeat?.4:0)+g.hit*.44
   if(weight>=.93||!g.degree&&attack)candidates.push({i,score:weight})
  }
- const starts=spacedAttacks(candidates,unit,.52,grid.length)
+ const starts=pulseAttacks(candidates,unit,.52,grid,2)
  if(!starts.length)return null
  // Match the actual seven chord recordings. The seven-key melody has already
  // been transposed, so its degree and the rotated backing chroma agree.
  const parents=[]
+ const cellsGuide=grid.map((g,i)=>g.edge>0||g.degree!==grid[i-1]?.degree)
  let prev=new Float64Array(7)
  for(let j=0;j<starts.length;j++){
   const i=starts[j],end=Math.min(starts[j+1]??grid.length,i+Math.ceil(1.15/unit))
@@ -2694,7 +2756,7 @@ function modelGuitar(grid,unit,backing,events,root){
    const norm=Math.hypot(...g.audible)||1
    for(let k=0;k<12;k++)spectrum[k]+=weight*g.audible[k]/norm
    if(g.degree){
-    const value=weight*(t===i?1.6:1)
+    const value=weight*(t===i?1.55:1)*(cellsGuide[t]?1.65:1)
     melody[scaleSteps[g.degree-1]]+=value
     voiced+=value
    }
@@ -2711,10 +2773,10 @@ function modelGuitar(grid,unit,backing,events,root){
    const sing=voiced?chord.reduce((s,p)=>s+melody[p],0)/voiced:0
    let best=-Infinity
    for(let a=0;a<7;a++){
-    const value=prev[a]-(linked&&a!==k?(grid[i].phrase?.025:.099):0)
+    const value=prev[a]-(linked&&a!==k?(grid[i].phrase?.03:.12):0)
     if(value>best){best=value;parent[k]=a}
    }
-   next[k]=best+fit+.6*sing+(agrees?(grid[i].edge?.42:.23):0)+
+   next[k]=best+fit+.96*sing+(agrees?(grid[i].edge?.46:.31):0)+
     .085*melody[chord[0]]/(voiced||1)-(k===6?.13:0)
   }
   parents.push(parent);prev=next
@@ -2753,24 +2815,27 @@ function modelRhythm(grid,unit,track,paired,drums){
  for(const [i,g] of grid.entries()){
   if(g.volume<.04)continue
   const strong=!!g.accentStart,word=g.edge>=.95
+  const role=g.pulseRole||g.role
+  const supported=role===track
+  if(!g.cue&&role&&!supported&&(g.pulseRole||!word&&!g.phrase))continue
   const hit=g[key]
-  if(!word&&hit<.41)continue
+  if(!word&&hit<.41&&!supported)continue
   // Reserve airy off-beats for the shaker instead of letting the first
   // instrument evaluated win every shared candidate.
-  if(paired&&drum&&!g.cue&&!g.phrase&&!g.onBeat&&
+  if(paired&&drum&&!supported&&!g.cue&&!g.phrase&&!g.onBeat&&
      g.rattle>.72&&g.rattle+(g.between?.22:0)>hit+.15)continue
   if(drums&&drums.slice(Math.max(0,i-width),i+width+1).some(x=>x!=='0'))continue
   // A subdivision receives a bonus only when there is a real attack.
   const accent=drum?(g.onBeat?.43:0)+(g.phrase?.25:0):(g.between?.39:0)
   const voice=g.edge*(drum?(strong?.62:.31):(strong?.33:.59))
-  const score=hit+accent+voice+(g.cue?.5:0)
+  const score=hit+accent+voice+(g.cue?.5:0)+(g.pulseRole===track?.52:supported?.14:0)
   if(score<(drum?(paired?1.12:.92):(paired?.85:.73)))continue
   // Avoid the weak trailing half of a single physical strike.
-  if(!word&&((grid[i-1]?.[key]||0)>hit*1.4||(grid[i+1]?.[key]||0)>hit*1.4))continue
+  if(!word&&!g.pulseRole&&((grid[i-1]?.[key]||0)>hit*1.4||(grid[i+1]?.[key]||0)>hit*1.4))continue
   candidates.push({i,score})
   weights[i]=score
  }
- const starts=spacedAttacks(candidates,unit,drum?(paired?.31:.235):paired?.18:.155,grid.length)
+ const starts=pulseAttacks(candidates,unit,drum?(paired?.31:.235):paired?.18:.155,grid,track)
  if(!starts.length)return null
  const values=starts.map(i=>weights[i]).sort((a,b)=>a-b)
  const heavy=values[Math.floor(values.length*.65)]
@@ -2882,6 +2947,165 @@ function phraseKeys(events,seed,unit){
  }
  return out
 }
+// Octave folding can turn a one-semitone ascent into an 11-semitone
+// fall. Only refinger a complete, narrow phrase. Never shift an isolated
+// note at the expense of a repeated pitch or an intentional leap.
+function keepStepDirection(notes,unit,root){
+ const keys=notes.map(v=>v.n??degreeIn(v.p,root))
+ for(let i=0,j;i<notes.length;i=j){
+  j=i+1
+  while(j<notes.length&&(notes[j].first-notes[j-1].last)*unit<.52)j++
+  if(j-i<4||j-i>80)continue
+  const part=notes.slice(i,j),pitches=part.map(v=>v.p)
+  if(Math.max(...pitches)-Math.min(...pitches)>11)continue
+  let loss=0,wraps=0,steps=0
+  for(let k=i+1;k<j;k++){
+   const raw=notes[k].p-notes[k-1].p
+   const d=scaleSteps[keys[k]-1]-scaleSteps[keys[k-1]-1]
+   if(raw&&Math.abs(raw)<=3){
+    steps++
+    if(d*raw<0&&Math.abs(d)>=8)wraps++
+   }
+   loss+=Math.abs(d-raw)
+  }
+  if(!wraps||steps<2)continue
+  const trial=fitSungSteps(part,unit,root)
+  let error=0
+  for(let k=1;k<trial.length;k++){
+   const d=scaleSteps[trial[k]-1]-scaleSteps[trial[k-1]-1]
+   const raw=part[k].p-part[k-1].p
+   if(Math.sign(d)!==Math.sign(raw)||Math.abs(d-raw)>2){error=Infinity;break}
+   error+=Math.abs(d-raw)
+  }
+  if(error+3<loss)for(let k=i;k<j;k++)keys[k]=trial[k-i]
+ }
+ return keys
+}
+// A narrow, clean instrumental contour can carry better key evidence
+// than an onset histogram contaminated by bass and upper harmonics.
+function stableRegister(result){
+ if(result.registerEvidence!==undefined)return result.registerEvidence
+ const {frames,max}=result
+ const notes=[]
+ for(const f of frames){
+  if(f.voice&&f.volume>=max*.065&&f.support>=.065)notes.push({p:f.voice,w:Math.sqrt(f.support*f.volume)})
+ }
+ result.registerEvidence=null
+ if(notes.length<Math.max(25,.20*frames.length))return null
+ const plan=registerPlan(notes)
+ const inside=notes.filter(v=>v.p>=plan.base&&v.p<plan.base+12)
+ const distinct=new Set(inside.map(v=>v.p))
+ if(distinct.size<3||plan.coverage<.92||inside.length<notes.length*.87)return null
+ result.registerEvidence=plan
+ return plan
+}
+// A matched melody is more informative for a solo chord instrument
+// than the bass accompaniment. G7 contains B but has a G bass. Use
+// it for leading tones, without treating it as a seventh bass note.
+function pickedMelody(cells,grid,unit){
+ const candidates=[]
+ for(let i=0;i<cells.length;i++){
+  const n=Number(cells[i])
+  if(!n)continue
+  let end=i+1
+  while(cells[end]==='-')end++
+  candidates.push({i,n,end})
+ }
+ if(candidates.length<4)return null
+ const out=cells.map(()=>'0'),chosen=[]
+ for(const [j,v] of candidates.entries()){
+  const prev=candidates[j-1],next=candidates[j+1],g=grid[v.i]
+  const changed=v.n!==prev?.n
+  const turn=prev&&next&&(v.n-prev.n)*(next.n-v.n)<0
+  const phrase=!prev||(v.i-prev.end)*unit>=.32
+  const span=(v.end-v.i)*unit
+  const strong=g.hit>=.57||g.cue
+  const weight=(phrase?1.5:0)+(turn?.87:0)+(changed?.59:0)+
+   (g.onBeat?.31:0)+(strong?.54:0)+Math.min(.8,span)+(g.cue?2:0)
+  const value={...v,weight}
+  const last=chosen.at(-1)
+  if(!last){chosen.push(value);continue}
+  const gap=(v.i-last.i)*unit,repeat=last.n===v.n
+  const recent=(v.i-(chosen.at(-2)?.i??-Infinity))*unit
+  // Avoid chains of short strums. A real repeated pick needs a
+  // separate onset, not just another quantized cell of one chord.
+  if(gap>=(repeat?(strong?.26:.36):.215)&&recent>=.48)chosen.push(value)
+  else if(weight>last.weight+.16&&(v.i-(chosen.at(-2)?.i??-Infinity))*unit>=.24)chosen[chosen.length-1]=value
+ }
+ for(const v of chosen)out[v.i]=String(v.n)
+ return out
+}
+// A full analysis window may already see a sustained pitch before
+// its attack. Move a note only to a supported transient in the next
+// cell. An existing onset, release or phrase boundary wins any tie.
+function alignRecordedAttacks(cells,frames,tones,unit){
+ const proposals=new Map()
+ for(let j=1;j+2<frames.length;j++){
+  const h=frames[j].transient
+  if(!h||h.strength<.25)continue
+  const k=Math.round(h.time/unit)
+  if(k<1||k>=cells.length||cells[k]!=='-'&&cells[k]!=='0')continue
+  const n=Number(cells[k-1])
+  if(!n||tones[j+1]!==n||tones[j+2]!==n)continue
+  if(tones[j-2]===n&&tones[j-1]===n)continue
+  if(h.time-(k-1)*unit>unit+.049||h.time-(k-1)*unit<unit*.53)continue
+  if(frames[j+1].volume<.55*frames[j-1].volume)continue
+  proposals.set(k,cells[k-1])
+ }
+ for(const [k,n] of proposals){
+  cells[k-1]=cells[k-2]==='-'?'-':'0'
+  cells[k]=n
+ }
+ return cells
+}
+
+// Compare the low-body attack with the upper noise burst on each
+// onset. Learn recurring accents from the recording instead of assuming
+// that the first sample, the first lyric and beat one are aligned.
+function markPercussion(grid,unit){
+ const votes=Array.from({length:4},()=>({n:0,high:0,low:0,mass:0,air:0}))
+ let count=0
+ for(const [i,g] of grid.entries()){
+  g.role=0
+  if(g.hit<.62||g.volume<.05||!(g.airRise+g.bodyRise>.04))continue
+  const raw=g.airRise/(g.airRise+g.bodyRise+.001)
+  const local=g.air/(g.air+g.snap+.001)
+  const color=.62*raw+.38*local
+  const b=votes[i%4]
+  b.n++;count++;b.mass+=color;b.air+=g.air
+  if(color>.61&&g.air>.48){b.high++;g.role=1}
+  else if(color<.52&&g.snap>.48){b.low++;g.role=3}
+ }
+ // With a nearly uniform timbre there is no basis for excluding
+ // a whole class of attacks, especially when only one part is selected.
+ const high=votes.reduce((a,b)=>a+b.high,0)
+ const low=votes.reduce((a,b)=>a+b.low,0)
+ if(count<6||Math.min(high,low)<Math.max(2,count*.045))for(const g of grid)g.role=0
+ if(count<6)return
+ let best=0,offset=-1
+ for(let k=0;k<4;k++){
+  const lo=votes[k],hi=votes[(k+2)%4]
+  if(lo.n<3||hi.n<3)continue
+  const contrast=hi.mass/hi.n-lo.mass/lo.n
+  const relative=contrast>.165&&lo.mass/lo.n<.49&&hi.mass/hi.n>.52&&
+      hi.air/hi.n>.7&&lo.low>=lo.n*.58&&hi.low<hi.n*.27
+  if(!relative&&(lo.low<3||hi.high<3||lo.low<lo.n*.56||hi.high<hi.n*.56))continue
+  const strength=(lo.low+(relative?hi.n:hi.high)-lo.high-hi.low)/count
+  if(strength>.43&&strength>best){best=strength;offset=k}
+ }
+ // Only use phase for disambiguation when both timbres recur in
+ // opposition. A snare roll or a syncopated accent keeps its own time.
+ if(offset<0)return
+ for(const [i,g] of grid.entries()){
+  if(g.volume<.04||g.hit<.52)continue
+  const phase=(i-offset+4)%4
+  if(phase%2)continue
+  const role=phase===0?3:1
+  if(g.role&&g.role!==role&&Math.max(g.air,g.snap)>1.12&&Math.min(g.air,g.snap)<.26)continue
+  g.pulseRole=role
+ }
+}
+
 function concertNotes(frames,max){
  const peaks=pianoStrikes(frames,max)
  const levels=peaks.map(x=>x.w).sort((a,b)=>a-b)
@@ -2988,7 +3212,7 @@ function arrangeConcert(result,unit){
    }
    if(repeats<2)continue
   }
-  const root=instrumental?registerPlan(passage).root:result.partRoot
+  const root=instrumental?(stableRegister(result)??registerPlan(passage)).root:result.partRoot
   if(instrumental)result.partRoot=root
   const chosen=[]
   for(const [k,v] of passage.entries()){
@@ -3004,10 +3228,11 @@ function arrangeConcert(result,unit){
    if(prev?.at===v.at){if(v.w>prev.w)chosen[chosen.length-1]=v}
    else chosen.push(v)
   }
+  const keys=keepStepDirection(chosen.map(v=>({p:v.p,first:v.at,last:v.at+Math.max(1,Math.round(.3/unit))})),unit,root)
   for(const [i,v] of chosen.entries()){
    const next=chosen[i+1]?.at??r,span=(next-v.at)*unit
    const hold=span<.66?next:Math.min(next-1,v.at+Math.max(1,Math.round(.46/unit)))
-   line[v.at]=String(degreeIn(v.p,root))
+   line[v.at]=String(keys[i])
    line.fill('-',v.at+1,hold)
    result.extraEvents.push({p:v.p,first:v.at,last:hold,boundary:1})
    filled.fill(1,v.at,hold);n++
@@ -3037,7 +3262,7 @@ function arrangeTracks(result,unit){
  if(!ids.length)return
  const count=Math.ceil(result.seconds/unit)
  let cells=Array(count).fill('0')
- const key=estimateScale(result.frames,result.max)
+ const key=(result.nnActive?null:stableRegister(result)?.root)??estimateScale(result.frames,result.max)
  let line=result.nnActive?renderVocalScore(result,cells,unit,key):null
  const modeled=!!line
  result.nnUsed=modeled
@@ -3047,6 +3272,21 @@ function arrangeTracks(result,unit){
  line=result.guide
  if(!line&&result.nnActive)result.nnInfo='有效人声音符较少，已使用快速算法。'
  const instruments=ids.includes(0)||ids.includes(2)
+ // The quick solo and the band need the same transposition. When a
+ // clean narrow-range melody has no vocal guide, pass the actual keys
+ // to the backing track rather than harmonizing an untransposed grid.
+ let isolated=false
+ if(!line&&instruments&&(ensemble||ids.includes(2))&&!wordTimes.length&&!recordedInstrument(active,0)&&
+    $('followWords').checked&&$('focusMode').value==='auto'&&stableRegister(result)){
+  const copy={...result,keepRegister:true}
+  const guide=transcribe(copy,0)
+  if((guide.match(/[1-7]/g)||[]).length>=4){
+   line=guide.replace(/[̣̇]/g,'')
+   result.partRoot=(copy.key-(copy.seven||0)+12)%12
+   result.leadEvents=copy.leadEvents||[]
+   isolated=true
+  }
+ }
  if(!line&&ensemble&&instruments&&$('followWords').checked&&
    (clipCues(result.seconds).length||result.focus.percent>=24&&result.seconds>=6)){
   cells.fill('0')
@@ -3069,9 +3309,13 @@ function arrangeTracks(result,unit){
   result.concertMode='检测到单一短脉冲，旋律声部留空。'
   if(ids.includes(2))parts[2]=line
  }
- if(ids.includes(0)&&line)parts[0]=line
- if(ensemble&&selection.includes(0)&&!ids.includes(0)&&ids.includes(2)){
+ if(ids.includes(0)&&line&&(!isolated||ensemble))parts[0]=line
+ const clearRecorder=!modeled&&!wordTimes.length&&recordedInstrument(active,0)
+ let followKeys=isolated
+ if(ids.includes(2)&&((ensemble&&selection.includes(0)&&!ids.includes(0))||
+      (clearRecorder&&!selection.includes(0)&&$('followWords').checked))){
   line=transcribe({...result},0);result.partRoot=0
+  followKeys=clearRecorder
  }
  if(ids.some(i=>i!==0)){
   // The recorder's final fingering can differ from raw model degrees.
@@ -3082,11 +3326,13 @@ function arrangeTracks(result,unit){
   const grid=bandGrid(result,cells,unit,root,events)
   const paired=ids.includes(1)&&ids.includes(3)
   if(!pulses&&ids.includes(2)&&(line||ensemble&&selection.includes(0))){
-   const guitar=modelGuitar(grid,unit,selection.includes(0),events,root)
+   const simple=!selection.includes(0)&&(followKeys||result.instrumental&&stableRegister(result))
+   const guitar=(simple&&pickedMelody(cells,grid,unit))||modelGuitar(grid,unit,selection.includes(0),events,root)
    if(guitar)parts[2]=formatPart(guitar)
   }
   if(ids.some(percussion)){
    grooveFeatures(grid,unit)
+   markPercussion(grid,unit)
    result.rhythmGrid=grid
    const drum=ids.includes(3)?modelRhythm(grid,unit,3,paired,null):null
    if(drum)parts[3]=formatPart(drum)
@@ -3121,9 +3367,42 @@ function recordedInstrument(activeFrames,track){
  const covered=activeFrames.filter(f=>f.matches[0]>=.54).length
  return (track!==0||covered>=activeFrames.length*.42)&&strong.length>=2&&(strong.length>=activeFrames.length*.1||exact.length>=Math.max(2,activeFrames.length*.003)&&percussion(track)||exact.length>=Math.max(5,activeFrames.length*.012)&&track===2)
 }
+// A fresh attack can keep the same spectral match throughout. Require a
+// real amplitude reset, a transient and a stable key on both sides. Work
+// on the existing timeline so a reattack cannot move the next note.
+function recorderRepeats(line,frames,tones,unit,max,raw=null){
+ let last=-Infinity
+ for(let j=4;j+2<frames.length;j++){
+  const t=frames[j].transient
+  if(!t||t.strength<.40||t.time-last<.104)continue
+  const n=tones[j+1]
+  if(!n||tones[j+2]!==n||tones[j-2]!==n&&tones[j-3]!==n)continue
+  const level=Math.max(frames[j].volume,frames[j+1].volume)
+  const floor=Math.min(frames[j-2].volume,frames[j-1].volume,frames[j].volume)
+  const rise=Math.max(frames[j-1].attack,frames[j].attack,frames[j+1].attack)
+  // The drum can lift the waveform without renewing the flute tone.
+  // Check the absolute fundamental, not just the broadband energy.
+  const band=3*(72+scaleSteps[n-1]-50)
+  const amp=k=>(frames[k].concert?.[band]||0)*frames[k].volume
+  const after=Math.max(amp(j),amp(j+1)),before=Math.min(amp(j-2),amp(j-1))
+  const reset=!!raw&&after>max*.14&&before<.64*after&&amp(j+1)>.32*after
+  if(raw&&after>0&&before>.92*after)continue
+  if(level<max*.13||floor>level*(reset?.89:t.strength>=.75?.74:.60)||rise<1.85)continue
+  const i=Math.round(t.time/unit)
+  if(i<1||i>=line.length||line[i]!=='-'&&line[i]!=='0')continue
+  let start=i-1
+  while(start>=0&&(line[start]==='-'||raw&&raw[start]===String(n)&&line[start]==='0'))start--
+  const fast=unit<=(raw?.18:.16)&&t.strength>=(raw?.47:.50)&&tones[j-2]===n&&(reset||tones[j-3]===n)
+  if((!raw||!fast)&&t.time-last<.15)continue
+  if(line[start]!==String(n)||t.time-start*unit<(fast?.095:.15))continue
+  if(line[i+1]===String(n)&&tones[j+3]===n&&(!raw||!reset))continue
+  line[i]=String(n);last=t.time
+ }
+ return line
+}
 function transcribe(result,track){
  const {frames,max,seconds}=result
- const useFocus=!ensemble&&!percussion(track)&&$('focusMode').value==='auto'
+ const useFocus=(!ensemble||result.keepRegister)&&!percussion(track)&&$('focusMode').value==='auto'
  result.filtered=0;result.key=0;result.seven=null;result.articulation=null
  const unit=beat()/1000
  const activeFrames=frames.filter(f=>f.volume>max*.12)
@@ -3133,7 +3412,7 @@ function transcribe(result,track){
  if(!reference){
   // On noise-dominated recordings, amplitude spikes alone are poor note boundaries.
   const tonal=activeFrames.filter(f=>f.periodic).length>activeFrames.length*.05
-  const key=useFocus?estimateScale(frames,max):0
+  const key=useFocus?(stableRegister(result)?.root??estimateScale(frames,max)):0
   result.key=key
   const forced=$('followWords').checked&&clipCues(seconds).length>0
   if(useFocus&&track===2&&$('followWords').checked&&(forced||result.focus.percent>=24&&seconds>=6)){
@@ -3154,7 +3433,7 @@ function transcribe(result,track){
    const original=cellsForMusic(frames,max,cells,unit,tonal,key)
    const active=leadGrid(frames,original,unit,0,key)
    if(key)alignSlides(original)
-   melodyGrid(original,cells,unit)
+   melodyGrid(original,cells,unit,result,key)
    if(active>cells.length*.33)phraseRegisters(original,cells,key)
    else markRegisters(frames,cells,unit,max,key)
    const regs=[0,0,0]
@@ -3164,6 +3443,16 @@ function transcribe(result,track){
    const follow=$('followWords').checked
    if(Math.max(...regs)>=.77*total&&!(follow&&cues.length)){
     result.filtered=active;result.seven=0
+    if(Math.max(...regs)<total){
+     const notes=[]
+     for(const [first,c] of cells.entries()){
+      if(c==='-'&&notes.length){notes.at(-1).last=first+1;continue}
+      const n=Number(c[0])
+      if(n)notes.push({first,last:first+1,n,p:60+scaleSteps[n-1]+(c.endsWith('̣')?-12:c.endsWith('̇')?12:0)})
+     }
+     const keys=keepStepDirection(notes,unit,0)
+     for(const [i,note] of notes.entries())cells[note.first]=String(keys[i])
+    }
     return cells.map((c,i)=>(i&&i%16===0?'\n':'')+c[0]).join('')
    }
    cells.fill('0')
@@ -3182,7 +3471,7 @@ function transcribe(result,track){
    if(track===2)prepareStrums(grid,frames,unit,result.pulse)
   }
   if(track===0){
-   melodyGrid(grid,cells,unit)
+   melodyGrid(grid,cells,unit,useFocus?result:null,key)
    if(useFocus&&result.filtered>cells.length*.33)phraseRegisters(grid,cells,key)
    else markRegisters(frames,cells,unit,max,key)
    if(seven){
@@ -3264,14 +3553,21 @@ function transcribe(result,track){
     j=i+1
     while(j<tones.length&&tones[j]===tones[i])j++
     if(!tones[i]||j-i<2)continue
-    const from=Math.round(.04*i/unit),to=Math.min(line.length,Math.round(.04*j/unit))
+    let from=Math.round(.04*i/unit)
+    const to=Math.min(line.length,Math.round(.04*j/unit))
+    // When both ends round to one boundary, let a well-supported
+    // passing note borrow one hold cell. Never displace an attack.
+    if(from===to&&unit<=.21&&line[from-1]==='-'&&j-i>=3&&
+       frames[i+1].matches[0]>=.85&&frames[i+2].matches[0]>=.8&&
+       [i-1,i].some(k=>frames[k]?.transient?.strength>.44))from--
     if(from>=line.length||to<=from)continue
     line[from]=String(tones[i])
     line.fill('-',from+1,to)
     count++
    }
-   if(count>=4)return formatPart(line)
+   if(count>=4)return formatPart(recorderRepeats(line,frames,tones,unit,max))
   }
+  const rawTones=reference?cells.slice():null
   // Short reference tones include a decay tail. Count voiced frames before extending a note.
   for(let start=0;start<cells.length;){
    const note=cells[start]
@@ -3287,6 +3583,10 @@ function transcribe(result,track){
     cells.fill(sustained?'-':'0',start+1,end)
    }
    start=end
+  }
+  if(reference){
+   recorderRepeats(cells,frames,tones,unit,max,rawTones)
+   alignRecordedAttacks(cells,frames,tones,unit)
   }
  }
  return cells.map((c,i)=>i&&i%16===0?'\n'+c:c).join('')
@@ -4033,7 +4333,11 @@ function fluteLine(melody,degrees,cells,raw,marked,unit,attacks,root){
     Math.abs(v.p-prev.p)>=2&&(next.last-next.first)*unit>=.155&&
     (!v.boundary||!next.boundary||support[i]>=0&&support[i]<=7)&&
     Math.abs(keys[i+1]-keys[i-1])<=3
-  if(early===i||stable[i]!==base||split||passing)continue
+  // A clear syllable onset at the same pitch must survive the smoothing
+  // of melismas. A held vowel alone has no separate attack.
+  const rehit=free&&same&&prev.boundary&&v.boundary&&from>=.16&&span>=.14&&
+    support[i]>=8&&support[i-1]>=6&&attacks.has(base.first)&&v.first===base.first
+  if(early===i||stable[i]!==base||split&&!rehit||passing)continue
   if(slide&&early!==i+1){
    line[v.first]=String(keys[i+1]);early=i+1;continue
   }
@@ -4041,7 +4345,7 @@ function fluteLine(melody,degrees,cells,raw,marked,unit,attacks,root){
    line[v.first]=String(keys[i+1])
    early=i+1
   }
-  else if(!tied&&!merge)line[v.first]=String(keys[i])
+  else if(rehit||!tied&&!merge)line[v.first]=String(keys[i])
 
  }
  return formatPart(line)
@@ -4257,7 +4561,7 @@ function flowingSolo(){
 }
 // This runs after all time-indexed analysis and decoration. Keep the
 // recorded source intact and leave manually entered rests alone.
-function closeSoloGaps(line,unit,shape=false,concert=false){
+function closeSoloGaps(line,unit,shape=false,concert=false,source=null){
  const cells=canonical(line).match(/\[[1-7]{2,3}\]|[1-7][̣̇]?|[_—]/g)||[]
  const first=cells.findIndex(c=>c!=='_'&&c!=='—')
  if(first<0)return null
@@ -4284,6 +4588,19 @@ function closeSoloGaps(line,unit,shape=false,concert=false){
    extend=Math.max(0,Math.min(kept-reserve,room,Math.round(.3/unit)))
    rest=kept-extend
   }else{
+   // A clean release followed by silence is a phrase break, even for
+   // an otherwise connected instrumental solo. Do not shorten a normal
+   // rest when the recording confirms it. Faint tails remain connected.
+   if(source&&seconds>=.22&&seconds<=1.45){
+    let silent=0
+    for(let j=Math.ceil(from*unit/.04);j*.04<i*unit;j++){
+     if(source.frames[j]?.volume<source.max*.035)silent++
+    }
+    if(silent*.04>=seconds*.52){
+     for(let j=0;j<gap;j++)out.push('_')
+     continue
+    }
+   }
    const breath=seconds<.42?0:seconds<.85?.14:seconds<1.6?.23:.34
    rest=Math.min(gap,Math.round(breath/unit))
    extend=Math.min(gap-rest,room,Math.round(.55/unit))
@@ -4335,7 +4652,7 @@ async function processMusic(recommend){
     stacks+=(line.match(/\[/g)||[]).length
    }
    if(i===0&&flowingSolo()){
-    compact=closeSoloGaps(line,beat()/1000,!!result.parts[0]||result.seven!=null,!!result.pitchedCells)
+    compact=closeSoloGaps(line,beat()/1000,!!result.parts[0]||result.seven!=null,!!result.pitchedCells,result)
     if(compact){
      line=compact.line
      stacks=(line.match(/\[/g)||[]).length

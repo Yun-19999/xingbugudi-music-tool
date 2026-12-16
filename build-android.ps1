@@ -54,5 +54,5 @@ try{
 Assert-Stage 'verify'
 & "$bt\zipalign.exe" -c 4 signed.apk
 Assert-Stage 'check alignment'
-Copy-Item signed.apk "..\dist\TingPu-Android-2.0.0.apk"
+Copy-Item signed.apk "..\dist\TingPu-Android-2.0.1.apk"
 } finally {Pop-Location}
