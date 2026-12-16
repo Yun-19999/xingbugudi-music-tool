@@ -39,6 +39,18 @@ public final class Main extends Activity {
     String url=req.getUrl().toString();
     if(url.startsWith(SITE)){
      String name=url.substring(SITE.length());
+     // Keep remote content out of the WebView. The only network operation
+     // exposed to this local page is a read of the two fixed public feeds.
+     if(!req.isForMainFrame()&&"GET".equals(req.getMethod())&&
+        (name.equals("bugu")||name.equals("bugu-refresh"))){
+      try{
+       return new WebResourceResponse("application/json","UTF-8",200,"OK",
+         java.util.Collections.singletonMap("Cache-Control","no-store"),
+         BuguLibrary.load(name.equals("bugu-refresh")).json());
+      }catch(IOException|JSONException|RuntimeException e){
+       return new WebResourceResponse("text/plain","UTF-8",503,"Unavailable",null,null);
+      }
+     }
      if(name.equals("index.html"))try{
       return new WebResourceResponse("text/html","UTF-8",getAssets().open(name));
      }catch(IOException ignored){}
@@ -66,9 +78,9 @@ public final class Main extends Activity {
   },12000);
  }
  void settings(){
-  new AlertDialog.Builder(this).setTitle("启用按谱点按").setMessage("开启后，听谱会显示悬浮控制条，使用窗口切换事件确认你校准的应用。只有你在浮窗点开始后，才会按乐谱在校准位置点按或长按。误触打断时会自动续奏，可点停止结束。不会读取屏幕内容，不联网。切换应用或锁屏会停止。可以随时在系统中关闭。请只在允许自动演奏的场景使用。")
+  new AlertDialog.Builder(this).setTitle("启用按谱点按").setMessage("开启后，听谱会显示悬浮控制条，使用窗口切换事件确认你校准的应用。只有你在浮窗点开始后，才会按乐谱在校准位置点按或长按。误触打断时会自动续奏，可点停止结束。不读取屏幕内容。仅在打开或刷新布谷小调时联网读取公开曲谱，搜索与点按均在本机处理。切换应用或锁屏会停止。可以随时在系统中关闭。请只在允许自动演奏的场景使用。")
    .setNegativeButton("取消",null).setPositiveButton("打开无障碍设置",(d,w)->{
-    try{startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));}catch(Exception e){say("请在系统设置的无障碍中找到听谱");}
+    try{startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));}catch(Exception e){say("请在系统设置的无障碍中找到听谱测试版");}
    }).show();
  }
  final class Bridge {
@@ -106,7 +118,7 @@ public final class Main extends Activity {
     runOnUiThread(()->{
      if(!resumed)return;
      if(Player.live==null){settings();return;}
-     new AlertDialog.Builder(Main.this).setTitle(plan.label()).setMessage("换键间隔 "+plan.release+" 毫秒，快速音符会自动缩短间隔。打开浮窗后，先切换到目标乐器界面，点「校准」并依次触碰音键中心。确认位置后点「开始」。点「切谱」可直接选择已保存的乐谱和声部。")
+     new AlertDialog.Builder(Main.this).setTitle(plan.label()).setMessage("换键间隔 "+plan.release+" 毫秒，快速音符会自动缩短间隔。打开浮窗后，先切换到目标乐器界面，点「校准」并依次触碰音键中心。确认位置后点「开始」。点「切谱」可选本地曲谱和声部，或从「布谷小调」在线选择竖笛谱。")
       .setNegativeButton("取消",null).setPositiveButton("打开浮窗",(d,w)->{if(Player.live!=null)Player.live.arm(plan,title,id,songs);else settings();}).show();
     });
    }catch(Exception e){runOnUiThread(()->say("请检查乐谱、速度和次数。单曲最长 1 小时，总时长最多 6 小时。"));}

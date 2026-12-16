@@ -19,6 +19,7 @@ public final class Player extends AccessibilityService {
  WindowManager.LayoutParams layout;
  LinearLayout panel;
  FrameLayout overlay;
+ Picker shelf;
  TextView hint,go,cal,caption;
  String front="",bound="",profile="";
  Plan plan;
@@ -49,6 +50,9 @@ public final class Player extends AccessibilityService {
   String pkg=e.getPackageName().toString();
   if(pkg.equals(getPackageName())&&!Main.class.getName().contentEquals(String.valueOf(e.getClassName())))return;
   if(pkg.equals(front))return;
+  // The picker is a window of this service. Its IME is not a new
+  // performance target. Keep all normal app-switch guards during play.
+  if(shelf!=null&&shelf.usingKeyboard(pkg))return;
   front=pkg;
   if(panel==null)return;
   if(play.playing||overlay!=null){stop("已切换应用");closeMap();}
@@ -108,10 +112,17 @@ public final class Player extends AccessibilityService {
   stop("已停止");
   panel.setVisibility(View.GONE);
   try{
-   overlay=new Picker(this).view();
-   wm.addView(overlay,params(MATCH_PARENT,MATCH_PARENT));
+   shelf=new Picker(this);
+   overlay=shelf.view();
+   WindowManager.LayoutParams p=params(MATCH_PARENT,MATCH_PARENT);
+   // Only the song dialog accepts input. Never make the floating controls
+   // or calibration overlay focusable, or they may intercept game input.
+   p.flags&=~(FLAG_NOT_FOCUSABLE|FLAG_LAYOUT_IN_SCREEN);
+   p.softInputMode=SOFT_INPUT_STATE_HIDDEN|SOFT_INPUT_ADJUST_RESIZE;
+   if(Build.VERSION.SDK_INT>=28)p.layoutInDisplayCutoutMode=LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
+   wm.addView(overlay,p);
   }catch(RuntimeException e){
-   overlay=null;panel.setVisibility(View.VISIBLE);toast("曲库打开失败");
+   shelf=null;overlay=null;panel.setVisibility(View.VISIBLE);toast("曲库打开失败");
   }
  }
  void selectSong(Song song,int part){
@@ -172,6 +183,7 @@ public final class Player extends AccessibilityService {
   try{wm.addView(panel,layout);}catch(RuntimeException e){panel=null;toast("浮窗未启动，请检查无障碍设置");}
  }
  void closeMap(){
+  if(shelf!=null){shelf.detach();shelf=null;}
   if(overlay!=null){wm.removeViewImmediate(overlay);overlay=null;}
   if(panel!=null)panel.setVisibility(View.VISIBLE);
  }

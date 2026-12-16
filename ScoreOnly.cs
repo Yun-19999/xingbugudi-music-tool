@@ -10,16 +10,16 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
-[assembly: AssemblyVersion("2.0.2.0")]
-[assembly: AssemblyFileVersion("2.0.2.0")]
-[assembly: AssemblyInformationalVersion("2.0.2")]
-[assembly: AssemblyTitle("听谱 · 自动转谱版")]
+[assembly: AssemblyVersion("2.0.3.0")]
+[assembly: AssemblyFileVersion("2.0.3.0")]
+[assembly: AssemblyInformationalVersion("2.0.3-beta.1")]
+[assembly: AssemblyTitle("听谱 · 转谱测试版")]
 [assembly: AssemblyProduct("听谱")]
 class ScoreOnly {
  static readonly object gate=new object();
  static long heartbeat=DateTime.UtcNow.Ticks;
  static bool Expired(){return DateTime.UtcNow.Ticks-Interlocked.Read(ref heartbeat)>TimeSpan.FromSeconds(75).Ticks;}
- static readonly string library=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TingPu","ScoreOnly");
+ static readonly string library=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TingPu","ScoreOnlyBeta");
  static string MediaKey(Dictionary<string,object> record){
   if(!record.ContainsKey("media")||record["media"]==null)return "";
   var media=(Dictionary<string,object>)record["media"];
@@ -197,7 +197,37 @@ static class VocalHost {
 }
 
 
+
+ // No client-supplied URL, credentials, local files or queries leave the PC.
+ // Keep slow network reads outside the local score and transcription locks.
+ static string PublicSongs(bool community){
+  const int limit=4*1024*1024;
+  try{
+   var request=(HttpWebRequest)WebRequest.Create("https://bugu-tunes.yixiaojiu.top"+
+      (community?"/api/v1/songs":"/client/songs.json"));
+   request.Method="GET";request.AllowAutoRedirect=false;
+   request.Accept="application/json";request.UserAgent="TingPu/2.0.3-beta";
+   request.Timeout=8500;request.ReadWriteTimeout=6000;
+   request.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;
+   request.CachePolicy=new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
+   using(var deadline=new System.Threading.Timer(_=>request.Abort(),null,13000,Timeout.Infinite))
+   using(var response=(HttpWebResponse)request.GetResponse()){
+    if(response.StatusCode!=HttpStatusCode.OK||response.ContentLength>limit)throw new IOException();
+    using(var data=new MemoryStream())
+    using(var stream=response.GetResponseStream()){
+     byte[] buffer=new byte[16384];int count;
+     while((count=stream.Read(buffer,0,buffer.Length))!=0){
+      if(data.Length+count>limit)throw new IOException();
+      data.Write(buffer,0,count);
+     }
+     return Encoding.UTF8.GetString(data.ToArray());
+    }
+   }
+  }catch(Exception){return "!布谷小调谱库暂时无法连接";}
+ }
+
  static string Handle(string action,string body){
+  if(action=="bugu-community"||action=="bugu-catalog")return PublicSongs(action=="bugu-community");
   if(action.StartsWith("nn",StringComparison.Ordinal))return VocalHost.Handle(action,body);
   lock(gate){
    Interlocked.Exchange(ref heartbeat,DateTime.UtcNow.Ticks);
@@ -241,6 +271,7 @@ static class VocalHost {
  [STAThread] public static void Main(){
   try{
    using(var reader=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("page")))html=reader.ReadToEnd();
+   ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
    var server=new TcpListener(IPAddress.Loopback,0);
    server.Start();host=server.LocalEndpoint.ToString();
    var url="http://"+host+"/"+token+"/";

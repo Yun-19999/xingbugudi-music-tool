@@ -11,9 +11,9 @@ def sub(a,b):
  global html
  assert a in html,a
  html=html.replace(a,b)
-sub('<title>听谱 · 自动转谱版 2.0.2</title>','''<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' blob:; media-src blob:; img-src data: blob:; base-uri 'none'; form-action 'none'"><title>听谱 · 手机演奏 2.0.2</title>''')
+sub('<title>听谱 · 转谱测试版 2.0.3-beta.1</title>','''<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' blob:; media-src blob:; img-src data: blob:; base-uri 'none'; form-action 'none'"><title>听谱 · 手机演奏测试版 2.0.3-beta.1</title>''')
 sub('</style>',(here/'mobile.css').read_text('utf8')+'</style>')
-html=html[:html.index('<header>')]+'''<header><strong>♫ 听谱</strong><span class="tag">手机演奏 2.0.2</span><small class="push">离线曲库 · 七键编配</small></header>
+html=html[:html.index('<header>')]+'''<header><strong>♫ 听谱</strong><span class="tag">测试版 2.0.3-beta.1</span><small class="push">七键编配</small></header>
 <main>
 <div id="pages"><button class="on">曲库</button><button>转谱</button><button>乐谱与演奏</button></div>
 <div id="now" class="row" style="margin-bottom:16px">'''+html[html.index('<b id="currentName">'):]
@@ -21,7 +21,7 @@ sub('<section id="drop">','''<section id="builtin"><div class="row"><b>内置曲
 <p>内置曲谱可直接试听和演奏，不含原曲录音。转谱请导入自己的音频或视频。</p><button id="liveSong">昔链 · 实奏接续版　竖笛独奏</button><p>前 68 个音来自实奏，后半段接自动谱，时长 2 分 44 秒。</p></section><section id="drop">''')
 sub('拖入音频或视频，或选择本地文件','从手机导入音频或视频')
 sub('<nav id="tabs">','''<div id="player"><div class="row"><b id="perform">自动演奏</b><span class="push" id="service">服务未开启</span></div>
-<small>进入乐器界面后，点浮窗「校准」依次触碰音键中心。点「切谱」可选已保存的乐谱和声部。切谱后点「开始」演奏。</small>
+<small>进入乐器界面后，点浮窗「校准」依次触碰音键中心。点「切谱」可选本地曲谱和声部，或在「布谷小调」搜索在线竖笛谱。切谱后点「开始」演奏。</small>
 <label class="row" id="touchRow">换键间隔<select id="release" class="push"><option value="24">连贯 · 24 毫秒</option><option value="48" selected>标准 · 48 毫秒</option><option value="72">防漏按 · 72 毫秒</option></select></label>
 <small>误触打断按键后会自动续奏。要停下请点「停止」。如遇漏音可选防漏按，再重新打开浮窗。</small>
 <div class="row"><label>循环 <input id="times" type="number" min="1" max="99" value="1" step="1"> 次</label><button id="enable">开启服务</button><button id="arm">打开浮窗</button></div></div>
