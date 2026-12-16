@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>听谱 · 自动转谱版 2.0.1</title>
+<title>听谱 · 自动转谱版 2.0.2</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f5f6;color:#193237;font:15px/1.6 "Microsoft YaHei",sans-serif}
 main,header{width:min(1120px,94%);margin:auto}header,.row,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -54,8 +54,37 @@ dialog::backdrop{background:#09283277}
 #playPosition{min-height:24px;min-width:min(14.5em,100%);text-align:right}
 #editor>.row.hint{min-height:24px}
 
+#bgDialog{width:min(620px,94vw);max-height:92vh;overflow:auto;padding:clamp(14px,3vw,24px)}
+#bgDialog input,#bgDialog select{width:100%;display:block;margin-top:3px;min-width:0;font-size:15px}
+#bgFields{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:12px;font-size:13px;margin:12px 0}
+#bgDialog textarea{letter-spacing:0;min-height:125px;height:min(25vh,240px);font:16px/1.5 Consolas,monospace;display:block;margin:12px 0 7px;padding:11px}
+#bgDialog small{display:block}#bgChooser{margin:10px 0}#bgChooser select{margin:6px 0}
+#bgFeedback{color:#086553;font-size:14px;overflow-wrap:anywhere}#bgFeedback.bad{color:#a2401e}
+#tabs button{padding-left:10px;padding-right:10px}
+#scorePane #score,#scorePane #scoreMap{letter-spacing:.6px;line-height:1.75;overflow-wrap:anywhere}
+#scorePane #score{background:#f5faf9}
+#scorePane.following #score{background:transparent}
+#bgTarget{display:block;margin-top:5px;color:#506e69;overflow-wrap:anywhere}
+@media(max-width:440px){#tabs{gap:1px}#tabs button{padding:8px 6px;font-size:13px}#bgBar button{padding:6px 9px}#bgDialog .row button{font-size:13px}#bgBar .row{gap:6px}}
+
+#bgTransfer{padding:11px 13px;margin:12px 0;border-radius:11px;background:#edf7f4}
+#bgTransfer b{font-size:14px;color:#07584d}#bgTransfer small{display:block;margin-top:5px;line-height:1.5}
+#bgTransfer button{padding:6px 10px;font-size:13px}
+#bgTarget:not(:empty){color:#914318}#bgTarget:empty{display:none}
+#stackTools{gap:6px}#stackTools button{font-size:13px;padding:6px 10px}#stackHint{flex:1 0 190px}
+#scorePane.following #score{background:transparent}
+#bgDialog #bgFields[hidden]{display:none!important}
+#score,#scoreMap{overflow-wrap:anywhere}
+@media(max-width:480px){
+ #bgTransfer .row{display:grid;grid-template-columns:0.8fr 1fr 1fr;gap:6px}
+ #bgTransfer b{grid-column:1/-1}
+ #bgTransfer button{white-space:nowrap;margin:0;padding:6px 4px;font-size:13px}
+ #sharebar{gap:6px}#sharebar button{padding:6px 7px;font-size:13px}
+ #stackTools button{padding:6px 8px}
+}
+
 </style>
-<header><strong>♫　听谱</strong> 自动转谱版 2.0.1 <small class="push">本地运行　·　离线转谱</small><small style="width:100%;text-align:right;color:#426862">工具作者星空码MG7XQFMI支持作者请为作者的岛点赞谢谢</small></header>
+<header><strong>♫　听谱</strong> 自动转谱版 2.0.2 <small class="push">本地运行　·　离线转谱</small><small style="width:100%;text-align:right;color:#426862">工具作者星空码MG7XQFMI支持作者请为作者的岛点赞谢谢</small></header>
 <main>
 <div class="row" style="margin-bottom:16px"><b id="currentName"></b><small id="notice" role="status"></small>
 <button class="push" id="newSong">新建</button><button id="saveLocal" class="primary">保存</button><button id="duplicate">另存为</button><button id="manage">乐谱管理器</button></div>
@@ -64,7 +93,7 @@ dialog::backdrop{background:#09283277}
 <section id="drop"><canvas width="700" height="175"></canvas>
 <div><strong id="trackName">拖入音频或视频，或选择本地文件</strong><br><small id="info">视频自动提取音轨 · 支持 MP4、WebM、MP3、WAV 等本机可解码格式</small><br>
 <input type="file" id="file" accept="audio/*,video/*,.mp4,.webm,.m4v,.mov,.mkv,.flac,.wav,.mp3,.m4a" hidden>
-<button id="open">＋ 选择音频或视频</button> <button id="saveWav" hidden>保存音频 WAV</button> <button id="remove" hidden>移除</button><br>
+<button id="open">＋ 选择音频或视频</button> <button id="bgImport">导入曲谱</button> <button id="saveWav" hidden>保存音频 WAV</button> <button id="remove" hidden>移除</button><br>
 <audio controls hidden></audio></div></section>
 <section id="trimPanel" hidden style="margin-top:16px">
 <div class="row"><b>音频选段</b><small id="clipInfo" role="status" class="push"></small></div>
@@ -81,8 +110,9 @@ dialog::backdrop{background:#09283277}
 <h2>转谱设置</h2><div class="row" id="mode"></div>
 <h3 id="instruction"></h3><div id="choices"></div>
 <div id="suggest"><h3>推荐组合</h3><div class="row"><select id="amount" aria-label="推荐数量"><option value="2">2 件</option><option value="3">3 件</option><option value="4">4 件</option></select><button id="recommend">推荐使用乐器</button></div></div>
-<hr><label class="row">每拍速度 <input class="push" type="number" id="bpm" value="120" min="30" max="300"> BPM</label>
-<p class="hint"><label>每拍 <select id="division"><option>1</option><option>2</option><option>4</option></select> 格</label><br>数字、字母均占一格。<br><b>_</b> 表示按键间隔，每个占一格。<br><b>—</b> 表示延续前音，每个延长一格。<br>例如 1——_2 表示 1 持续三格，空一格后奏 2。兼容旧谱 0 和 -。<br>空格、换行和反斜杠用于分组。</p>
+<hr><label class="row">每拍速度 <input class="push" type="number" id="bpm" value="120" min="20" max="400"> BPM</label>
+<select id="division" hidden aria-label="内部节拍精度"><option>1</option><option>2</option><option>4</option></select>
+<p class="hint"><b>每拍用空格隔开，| 划分小节。</b><br>0 休止一拍，- 延续前音或休止一拍。<br>[12] 在一拍内先弹 1 再弹 2。<br>(12) 同时按 1 和 2，延续末键。<br>例如 1 [-2] 3 0 |，1 持续一拍半，2 占半拍，3 一拍，休止一拍。</p>
 
 
 
@@ -91,7 +121,7 @@ dialog::backdrop{background:#09283277}
 <div id="multiBox"><hr><label class="row"><input type="checkbox" id="multiKeys">允许同时按多个键</label>
 <small id="multiHint">生成时，吉他以单键为主，仅在少数重拍叠两键，沙锤和小军鼓分配重拍与细分节奏，仅在强起音处尝试双键。竖笛只在有依据的转音处偶尔叠键，延续最后一键。</small></div>
 <div id="legatoBox"><hr><label class="row"><input type="checkbox" id="legato" checked>竖笛连奏</label>
-<small>快速换音轻连，同音重吹和大跳前短暂收音。— 一直延续，_ 按原时长休止。</small></div>
+<small>快速换音轻连，同音重吹和大跳前短暂收音。- 延续前音，0 按原时长休止。</small></div>
 <div id="flowBox"><label class="row"><input type="checkbox" id="flowSolo" checked>旋律优先，缩短空白</label>
 <small>竖笛独奏保留正常句间节奏，只缩短长空白并跳过首尾等待。自动分段会检查器乐旋律，减少滑音碎按。合奏和逐字时间保留原时间轴。</small></div>
 <div id="sevenBox"><hr><label class="row"><input type="checkbox" id="sevenMode" checked>七键旋律编配</label><small>竖笛按人声的上行、下行和转折编入七键。同音重读会重新起音。取消勾选可保留多八度谱。</small></div>
@@ -113,7 +143,7 @@ dialog::backdrop{background:#09283277}
 <nav id="tabs"></nav>
 <div id="editor"><div class="row hint"><span id="caption"></span><span class="push" id="count"></span><span class="push" id="playPosition" hidden><b id="playingSymbol"></b><span id="playingIndex"></span></span></div>
 <div id="keys"></div>
-<div id="stackTools" class="row" style="margin:8px 0"><button type="button" id="stackButton" title="选中相邻音符后组合，选中整组可拆开">组合 / 拆开</button><small id="stackHint"></small></div>
+<div id="stackTools" class="row" style="margin:8px 0"><button id="splitButton" title="选中音符后均分一拍，再次选中拆分">[ ] 分拍</button><button id="stackButton" title="选中 2–3 个不同音符后同时按下，再次选中拆分">( ) 同按</button><button id="barButton">| 小节</button><small id="stackHint"></small></div>
 <div id="scorePane">
 <div id="scoreLayer" aria-hidden="true" hidden><div id="scoreMap"></div><div id="playingLine"></div><div id="playingCell"></div></div>
 <textarea spellcheck="false" id="score" aria-label="曲谱"></textarea></div></div>
@@ -122,10 +152,13 @@ dialog::backdrop{background:#09283277}
 
 
 
+<div id="bgTransfer"><div class="row"><b>布谷小调</b><button id="bgImportHere" class="push">导入</button><button id="bgJson">复制 JSON</button><button id="bgDownload" class="primary">导出 JSON</button></div>
+<small>复制当前轨，再粘贴到布谷小调的「AI 导入」。同按和合奏可用听谱的压缩谱码完整分享。</small><small id="bgTarget"></small></div>
+
 <div id="sharebar" class="row"><b>当前轨图片</b><button id="pngNum">数字谱 PNG</button><button id="pngAlpha">字母谱 PNG</button><button id="share" class="push">压缩谱码</button></div>
  <dialog id="codeBox"><div class="row"><strong>压缩谱码</strong><button class="push" onclick="this.closest('dialog').close()">关闭</button></div>
  <p class="hint">复制或下载当前乐谱的谱码。导入时请替换下方全部文字，再点击「导入为新谱」。两个版本通用，不包含音频。</p>
- <div id="codeMeta" style="color:#077561;font-weight:bold;overflow-wrap:anywhere"></div><textarea aria-label="压缩谱码" id="code" spellcheck="false" placeholder="粘贴 TP1. 开头的谱码"></textarea>
+ <div id="codeMeta" style="color:#077561;font-weight:bold;overflow-wrap:anywhere"></div><textarea aria-label="压缩谱码" id="code" spellcheck="false" placeholder="粘贴 TP2. 开头的谱码"></textarea>
  <div class="row"><button id="copyCode" class="primary">复制谱码</button><button id="saveCode">下载谱码</button><button id="readCode" class="push">导入为新谱</button></div><p id="codeInfo" role="status"></p></dialog>
  <div id="status" role="status"></div>
 <div class="row"><button id="copy">复制当前内容</button><button id="save" class="primary">导出当前内容</button></div>
@@ -134,7 +167,22 @@ dialog::backdrop{background:#09283277}
 
 
 
-</section></div></main>
+</section></div><dialog id="bgDialog" aria-labelledby="bgHead">
+ <div class="row"><strong id="bgHead">导入曲谱</strong><button class="push" id="bgClose">关闭</button></div>
+ <p id="bgExplain" class="hint">可直接粘贴布谷小调复制的 JSON，或打开曲库文件选曲。纯谱面可自行设置曲名和速度。</p>
+ <div id="bgFileRow" class="row"><input id="bgFile" hidden type="file" accept=".json,.txt,application/json,text/plain"><button id="bgBrowse">选择 JSON 或 TXT</button><button id="bgExample">试填示例</button></div>
+ <div id="bgChooser" hidden>
+  <input id="bgFind" type="search" aria-label="查找曲目" placeholder="搜索曲名、作者或曲谱 ID">
+  <select id="bgList" aria-label="曲库中的乐谱"></select>
+ </div>
+ <div id="bgFields"><label>曲名<input id="bgTitle" placeholder="导入的乐谱"></label><label>速度 BPM<input id="bgSpeed" type="number" min="20" max="400" step="1" required></label></div>
+ <textarea id="bgInput" aria-label="布谷小调曲谱或 JSON" spellcheck="false" placeholder="粘贴单首 JSON 或曲谱，如 A [-S] D 0 | [JKL] - J - |"></textarea>
+ <small>数字 1–7 或字母 ASDFJKL 均可。方括号内均分一拍，表示先后演奏。听谱用 (AS) 同时按两键。</small>
+ <p id="bgFeedback" role="status" aria-live="polite"></p>
+ <div class="row"><button id="bgApply" class="primary">导入为新谱</button><button id="bgCancel">取消</button></div>
+</dialog>
+
+</main>
 <script>
 const $=id=>document.getElementById(id), letters='ASDFJKL', audio=document.querySelector('audio')
 const priorSettings={}
@@ -152,19 +200,8 @@ function button(parent,label,fn,active=false,disabled=false){
  if(active)b.className='on'
  $(parent).append(b)
 }
-// Brackets describe one onset. Earlier keys are accents, the last is
-// the main sound, so removing an accent never changes the base rhythm.
-function insertStack(){
- const el=$('score'),a=el.selectionStart,b=el.selectionEnd
- const text=el.value.slice(a,b)
- if(/^\[[1-7ASDFJKL]{2,3}\]$/i.test(text)){insertText(el,text.slice(1,-1));return}
- if(text&&!validTrack('['+toDigits(text)+']',current)){
-  $('status').textContent=percussion(current)?'请选择相邻的 4 和 5 或 F 和 J。':'请选择两到三个不同的相邻音符，不含间隔和延音。'
-  el.focus();return
- }
- insertText(el,'['+text+']')
- if(!text&&el.value.slice(a,a+2)==='[]')el.setSelectionRange(a+1,a+1)
-}
+// Compiled playback tokens never enter the score editor directly.
+function insertStack(){bgGroup(true)}
 function stackSample(i,keys){
  const id=['','shake','guitar','drum'][i]
  const sounds=keys.map(n=>recording(id+n))
@@ -701,12 +738,11 @@ function refresh(){
  title()
  previewUI()
  const notes=parse(scores[current],current)
- $('count').textContent=notes?duration(notes)+' 格':'请检查输入'
- const error=percussion(current)&&/[12367]/.test(scores[current])?'这件乐器仅支持 4、5（F、J）和休止。':notes?'':/\[|\]/.test(scores[current])?'同按请用方括号包住 2–3 个不同按键，例如 [45]。':'请输入 1–7、_ 或对应键位，延音符需放在音符之后。'
-
- $('status').textContent=error||(!$('bpm').checkValidity()?'速度范围为 30–300 BPM。':'')
+ const error=bgDraft[current]?.error||(notes?'':'请检查谱面。')
+ $('status').textContent=error||(!$('bpm').checkValidity()?'速度范围为 20–400 BPM。':'')
  $('save').disabled=!!error||!value().trim()
  $('copy').disabled=!value().trim()
+ bgControls()
 
 
 
@@ -714,7 +750,7 @@ function refresh(){
 
 
 }
-function value(){return tab?toKeys(scores[current]):scores[current]}
+function value(){return bgText(current,tab===1)}
 
 
 
@@ -744,26 +780,18 @@ function render(){
 
  ;['数字谱','字母谱'].forEach((label,i)=>button('tabs',label,()=>{tab=i;render()},i===tab))
 
- $('caption').textContent=tab?'输入 A S D F J K L，自动同步数字谱':'输入数字或点击琴键，自动同步字母谱'
  updateAudio()
-
- if(percussion(current))$('caption').textContent='4 → F　5 → J　·　单击发音'
- if(current===0)$('caption').textContent=tab?'A 一格，A— 两格，A—— 三格':'1 一格，1— 两格，1—— 三格'
- if(current===0&&/[̣̇]/.test(scores[0]))$('caption').textContent='下点低八度，上点高八度。试听区分八度，字母谱保留八度标记。'
- if(current===2)$('caption').textContent='吉他和弦 · 1–7 对应 C、Dm、Em、F、G、Am、G7'
+ bgDraw()
  for(const [i,k] of [...letters].entries()){
   if(percussion(current)&&i!==3&&i!==4)continue
 
-  button('keys',k,()=>insertText($('score'),tab?k:String(i+1)))
+  button('keys',k,()=>bgKey(tab?k:String(i+1)))
   $('keys').lastChild.innerHTML=k+'<small>'+(i+1)+'</small>'
  }
- for(const [symbol,label] of [['_','间隔'],['—','延续']]){
-  button('keys',symbol,()=>insertText($('score'),symbol))
+ for(const [symbol,label] of [['0','休止'],['-','延续']]){
+  button('keys',symbol,()=>bgKey(symbol))
   $('keys').lastChild.innerHTML=symbol+'<small>'+label+'</small>'
  }
- $('stackHint').textContent=current===0?'选中 2–3 个不同音符组合，'+(tab?'[AD]—':'[13]—')+' 同按，延续末键。':(percussion(current)?'选中两个不同音符':'选中 2–3 个不同音符')+'组合，'+(tab?'[FJ]':'[45]')+' 同按占一格。'
- $('score').placeholder=percussion(current)?(tab?'F J F J':'4 5 4 5'):tab?'例如 ALJA JKJ A SDD':'例如 1751 565 1 233'
-
  $('score').value=value()
  refresh()
 }
@@ -772,10 +800,7 @@ function insertText(el,s){
 }
 $('score').oninput=()=>{
 
- const el=$('score'),pos=el.selectionStart
- scores[current]=canonical(toDigits(el.value))
- if(el.value!==value()){el.value=value();el.setSelectionRange(pos,pos)}
- refresh()
+ bgEditor()
 }
 
 
@@ -789,8 +814,8 @@ $('score').oninput=()=>{
 
 
 $('sample').onclick=()=>{
- if((scores[current])&&!confirm('用示例替换当前轨的内容？'))return
- scores[current]=canonical(['1751— 565 1 23-3\n1751 565- 1 235--','4504 50 45 40 5\n4504 50 45 40 5','1— 5- 6- 5- 300\n1— 5- 6- 5- 100','4 0 5 0 4 0 5 0 400\n4 0 5 0 4 0 5 0 400'][current])
+ if((scores[current]||bgDraft[current])&&!confirm('用示例替换当前轨的内容？'))return
+ bgWrite(['1 [75] 1 - | 5 [65] 1 [233] |\n1 [75] 1 - | 5 [65] 1 [235] |','4 [45] 0 5 | 4 5 4 0 |','1 - 5 - | 6 - 5 0 |','4 0 5 0 | 4 [45] 5 0 |'][current],current)
  tab=0;render()
 }
 
@@ -808,7 +833,7 @@ $('copy').onclick=async()=>{
  catch{const el=$('score');el.select();$('status').textContent='已选中，请按 Ctrl+C 复制。'}
 }
 function download(i,type){
- const text=type?toKeys(scores[i]):scores[i]
+ const text=bgText(i,type===1)
  const a=document.createElement('a')
  a.download=name(i)+['-数字谱.txt','-字母谱.txt'][type]
  a.href=URL.createObjectURL(new Blob([text.trimEnd().replace(/\r?\n/g,'\r\n')+'\r\n'],{type:'text/plain;charset=utf-8'}))
@@ -1099,7 +1124,7 @@ $('file').onchange=e=>{if(e.target.files.length)loadAudio(e.target.files[0]);e.t
 $('remove').onclick=()=>loadAudio(null)
 document.ondragover=e=>{e.preventDefault();$('drop').classList.add('over')}
 document.ondragleave=()=>$('drop').classList.remove('over')
-document.ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');if(e.dataTransfer.files.length)loadAudio(e.dataTransfer.files[0])}
+document.ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');const f=e.dataTransfer.files[0];if(f)(/\.(json|txt)$/i.test(f.name)?bgFile(f):loadAudio(f))}
 const ctx=document.querySelector('canvas').getContext('2d')
 ctx.fillStyle='#70e2bf'
 for(let x=0;x<700;x+=8){
@@ -1110,10 +1135,10 @@ const uid=()=>crypto.randomUUID().replaceAll('-','')
 let opened=null,baseline='',libraryItems=[],busy=false
 
 function snapshot(){
- return {multiKeys:$('multiKeys').checked,legato:$('legato').checked,flowSolo:$('flowSolo').checked,media:mediaMeta(),scores:[...scores],ensemble,solo,group:[...group],current,tab,
+ return {multiKeys:$('multiKeys').checked,legato:$('legato').checked,flowSolo:$('flowSolo').checked,media:mediaMeta(),notation:bgSaved.map((v,i)=>v||(scores[i]?{sheet:bgSheet(i),meta:{}}:null)),scores:[...scores],ensemble,solo,group:[...group],current,tab,
   division:$('division').value,bpm:$('bpm').value}
 }
-function dirty(){return JSON.stringify(snapshot())!==baseline}
+function dirty(){return bgDraft.some(Boolean)||JSON.stringify(snapshot())!==baseline}
 function title(){
  $('currentName').textContent=(songName())+(dirty()?' · 未保存':'')
 }
@@ -1130,14 +1155,14 @@ async function restore(item){
  await clipPromise
  if(audioFile&&clipBuffer&&item.media.hi>item.media.lo)setClip(item.media.lo,item.media.hi,false)
  const record=item||{scores:['','','',''],ensemble:false,solo:0,group:[0,1,2,3],current:0,tab:0,bpm:'120'}
- scores.splice(0,4,...record.scores.map(canonical));draftName=''
+ scores.splice(0,4,...record.scores.map(canonical));bgReset(record.notation);draftName=''
 
  ensemble=record.ensemble;solo=record.solo;group=[...record.group];current=record.current;tab=record.tab
 
  $('multiKeys').checked=!!record.multiKeys
  $('legato').checked=record.legato!==false
  $('flowSolo').checked=record.flowSolo!==false
- $('division').value=record.division||'1';$('bpm').value=record.bpm
+ bgSetGrid(record.division||1);$('bpm').value=record.bpm
  for(const id of ['bpm','division'])priorSettings[id]=$(id).value
 
  opened=missing?null:item;baseline=missing?"":JSON.stringify(snapshot())
@@ -1174,6 +1199,7 @@ async function task(fn){
  }finally{busy=false;updateAudio()}
 }
 async function saveAs(copy){
+ bgClean([0,1,2,3])
  if(extracting||analyzing)throw Error('请等待音频处理完成。')
  await clipPromise
  if(sourceFile&&!clipBuffer)throw Error('音频无法读取，移除后可以单独保存乐谱。')
@@ -4613,6 +4639,7 @@ function closeSoloGaps(line,unit,shape=false,concert=false,source=null){
 }
 
 async function processMusic(recommend){
+ if(!recommend&&bgDraft.some(Boolean)){$('analysis').textContent='请先修正输入中的曲谱。';return}
  if(analyzing)return
  analyzing=true;updateAudio()
  try{
@@ -4632,16 +4659,11 @@ async function processMusic(recommend){
   if(selected().some(i=>scores[i])&&!confirm('将替换所选声部的曲谱，继续吗？'))return
   await modelNotes(result)
   const oldDivision=Number($('division').value)
-  if(oldDivision!==4){
-   for(let i=0;i<4;i++){
-    if(!selected().includes(i))scores[i]=scores[i].replace(/(\[[1-7]{2,3}\]|[_0-7][̣̇]?)([—-]*)/g,(token,key,dashes)=>{
-     const count=(1+dashes.length)*4/oldDivision
-     const pad=key==='_'||i===0&&!dashes.length?'_':'—'
-     return key+pad.repeat(count-1)
-    })
-   }
-  }
-  $('division').value=priorSettings.division='4'
+  const keepOther=scores.some((s,i)=>s&&!selected().includes(i))
+  const finalGrid=keepOther?bgLcm(oldDivision,4):4
+  const kept=scores.map((s,i)=>selected().includes(i)?'':bgStretch(s,finalGrid/oldDivision))
+  bgSetGrid(4)
+  try{
   arrangeTracks(result,beat()/1000)
   let stacks=0,compact=null
   const tracks=selected().map(i=>{
@@ -4660,16 +4682,20 @@ async function processMusic(recommend){
    }
    return [i,line]
   })
-  for(const [i,s] of tracks){scores[i]=canonical(s)}
+  for(const [i,s] of tracks)kept[i]=bgStretch(canonical(s),finalGrid/4)
+  scores.splice(0,4,...kept)
+  for(const [i] of tracks){bgSaved[i]=null;bgDraft[i]=null;}
+  bgSetGrid(finalGrid)
   if(!opened)draftName=sourceFile.name.replace(/\.[^.]+$/,'');tab=0;current=selected()[0];render()
-  $('analysis').textContent='已生成 '+tracks.length+' 轨草稿 · '+(compact?'旋律优先，原音频 '+result.seconds.toFixed(1)+' 秒，乐谱 '+compact.seconds.toFixed(1):result.seconds.toFixed(1))+' 秒。每拍四格，_ 为间隔，— 为延续，可编辑校正。'+(result.filtered?' 已自动提取主旋律，处理约 '+Math.round(100*result.filtered/Math.ceil(result.seconds/beat()*1000))+'% 的谱格。':'')
+  $('analysis').textContent='已生成 '+tracks.length+' 轨草稿 · '+(compact?'旋律优先，原音频 '+result.seconds.toFixed(1)+' 秒，乐谱 '+compact.seconds.toFixed(1):result.seconds.toFixed(1))+' 秒。空格分拍，0 休止，- 延续，[ ] 分拍，( ) 同按。'+(result.filtered?' 已自动提取主旋律，处理约 '+Math.round(100*result.filtered/Math.ceil(result.seconds/beat()*1000))+'% 的谱格。':'')
   if(!ensemble&&solo===0&&$('focusMode').value==='auto'&&$('sevenMode').checked&&$('followWords').checked&&!result.articulation&&!result.nnUsed&&!result.concertMode)
    $('analysis').textContent+=' 本段沿用直接旋律识别，未启用咬字对齐。'
-  if($('multiKeys').checked)$('analysis').textContent+=stacks?' 多键同按 '+stacks+' 格。':' 未找到合适的叠键位置，保留单键。'
+  if($('multiKeys').checked)$('analysis').textContent+=stacks?' 多键同按 '+stacks+' 处。':' 未找到合适的叠键位置，保留单键。'
   if(result.joined)$('analysis').textContent+=' 连奏已衔接 '+result.joined.linked+' 处、缩短 '+result.joined.softened+' 处停顿。'
   if(result.referenceIds.length)$('analysis').textContent+=' 按原乐器采样识别：'+result.referenceIds.map(name).join('、')+'。'
   if(result.concertMode)$('analysis').textContent+=' '+result.concertMode
   if(result.nnInfo)$('analysis').textContent+=' '+result.nnInfo
+  }catch(e){if(+$('division').value===4)bgSetGrid(oldDivision);throw e}
   if(result.parts[2]&&/[1-7]/.test(result.parts[2])&&selected().includes(0))$('analysis').textContent+=' 吉他按竖笛旋律配置伴奏。'
   if(result.parts[3]&&result.parts[1])$('analysis').textContent+=' 小军鼓与沙锤已错开起音。'
   if(result.parts[2]&&!selected().includes(0))$('analysis').textContent+=' 吉他旋律优先 · 根据乐句和音高起伏选和弦，每个键都是完整和弦。'
@@ -4851,13 +4877,7 @@ function clearPlayhead(){
 }
 function makeCursorView(session){
  const text=$('score').value
- const cells=[]
- let note=''
- for(const m of text.matchAll(/\[[1-7ASDFJKL]{2,3}\]|[0-7ASDFJKL_—-][\u0307\u0323]?/gi)){
-  const hold=m[0]==='—'||m[0]==='-'
-  if(!hold)note=m[0]==='0'?'_':m[0]
-  cells.push({start:m.index,end:m.index+m[0].length,note,hold})
- }
+ const cells=bgMarks(text,+$('division').value,duration(parse(scores[current])||[]))
  const node=document.createTextNode(text)
  $('scoreMap').replaceChildren(node)
  cursorView={session,track:current,tab,cells,node,range:document.createRange(),index:-1}
@@ -4923,7 +4943,7 @@ function syncPlayhead(force=false){
  $('scorePane').classList.toggle('following',!!cell)
  if(!cell)return
  $('playingSymbol').textContent=cell.note
- $('playingIndex').textContent=(cell.note==='_'?'休止 · ':cell.hold?'延音 · ':'')+'第 '+(index+1)+' / '+view.cells.length+' 格'
+ $('playingIndex').textContent=(cell.note==='0'?'休止 · ':cell.hold?'延音 · ':'')+'第 '+(Math.floor(index/+$('division').value)+1)+' / '+Math.ceil(view.cells.length/+$('division').value)+' 拍'
  positionCell(view,true)
 }
 function followAudioClock(s){
@@ -4984,6 +5004,7 @@ function schedulePreview(session){
  $('listenState').textContent=session.label+' · '+Math.max(0,elapsed).toFixed(1)+' / '+session.length.toFixed(1)+' 秒'
 }
 async function listen(ids){
+ try{bgClean(ids)}catch(e){$('status').textContent=e.message;return}
  endPreview()
  if(!$('bpm').reportValidity())return
  stopClip();audio.pause()
@@ -5039,6 +5060,385 @@ $('listenPause').onclick=async()=>{
 audio.addEventListener('play',()=>endPreview())
 window.addEventListener('pagehide',()=>endPreview())
 
+const BG_MAX_DIV=840, BG_MAX_CELLS=100000
+function bgGcd(a,b){while(b){const r=a%b;a=b;b=r}return a}
+function bgLcm(a,b){
+ const n=a/bgGcd(a,b)*b
+ if(n>BG_MAX_DIV)throw Error('这些拍的等分数合并后超过 840 格，请分段导入。')
+ return n
+}
+function bgGrid(n){return Number.isInteger(n)&&n>0&&n<=BG_MAX_DIV}
+function bgTempo(bpm){
+ if(!Number.isInteger(bpm)||bpm<20||bpm>400)throw Error('听谱支持 20–400 的整数 BPM，请检查速度。')
+ return bpm
+}
+function bgMetadata(data){
+ const meta={}
+ for(const field of ['instrument','subtitle','author','author_url','notes','tags','difficulty']){
+  const v=data[field]
+  if(v==null||typeof v==='string'&&!v.trim()||Array.isArray(v)&&!v.length)continue
+  if(field==='difficulty'){
+   if(![1,2,3].includes(v))throw Error('difficulty 应为 1、2 或 3。')
+   meta[field]=v
+  }else if(field==='tags'){
+   if(!Array.isArray(v)||!v.every(t=>typeof t==='string'&&t.trim()))throw Error('tags 应为非空文字组成的列表。')
+   meta.tags=v.map(t=>t.trim())
+  }else{
+   if(typeof v!=='string')throw Error(field+' 应为文字。')
+   meta[field]=v.trim()
+  }
+ }
+ if(meta.instrument&&meta.instrument!=='recorder')throw Error('布谷小调暂只支持 recorder 乐器。')
+ if(meta.author_url){
+  try{if(!meta.author||!['https:','http:'].includes(new URL(meta.author_url).protocol))throw Error()}
+  catch{throw Error('作者链接需要作者名和有效的 HTTP 或 HTTPS 地址。')}
+ }
+ return meta
+}
+// 表层谱面按拍书写。播放用的整数时间格只在与编配器和原生端交接时使用。
+function bgParse(text,track=0,editing=false){
+ if(typeof text!=='string'||text.length>500000)throw Error('谱面为空或过长，请分段导入。')
+ const input=text.trim().toUpperCase().replace(/[（]/g,'(').replace(/[）]/g,')')
+ const bars=[],formatted=[]
+ let beats=0,div=1,count=0
+ for(const raw of input.split('|')){
+  if(!raw.trim())continue
+  const bar=[]
+  for(const str of raw.trim().split(/\s+/)){
+   const where='第 '+(bars.length+1)+' 小节第 '+(bar.length+1)+' 拍'
+   const token=toDigits(str),group=token.startsWith('[')&&token.endsWith(']')
+   const inner=group?token.slice(1,-1):token
+   const symbols=inner.match(/\([1-7]{2,3}\)|[1-7][̣̇]?|[0-]/g)||[]
+   if(!symbols.length||symbols.join('')!==inner||!group&&symbols.length>1&&!editing)
+    throw Error(where+'「'+str.slice(0,22)+'」无法识别。用空格分拍，[12] 分奏，(12) 同按。')
+   for(const item of symbols){
+    if(item[0]==='('&&new Set(item.slice(1,-1)).size!==item.length-2)throw Error(where+' 的同按键不能重复。')
+    if(percussion(track)&&/[12367]/.test(item))throw Error(name(track)+'只支持 4、5（F、J）。')
+    if(item!=='0'&&item!=='-')count++
+   }
+   const parts=group?[symbols]:symbols.map(c=>[c])
+   for(const part of parts){
+    div=bgLcm(div,part.length)
+    if(++beats*div>BG_MAX_CELLS)throw Error('节拍展开后超过 10 万格，请分段导入。')
+    bar.push(part)
+   }
+  }
+  bars.push(bar)
+  formatted.push(bar.map(t=>t.length>1?'['+t.join('')+']':t[0]).join(' '))
+ }
+ if(!editing&&!count)throw Error('请至少写一个音，不能全是休止或延音。')
+ // Keep existing bar boundaries and line breaks in well-formed sheets.
+ const lexical=input.replace(/\[[^\]]+\]|\([1-7ASDFJKL]{2,3}\)|[1-7ASDFJKL][̣̇]?|[0-]/g,'#')
+ const sheet=/#(?:#)/.test(lexical)?formatted.join(' |\n')+(input.endsWith('|')?' |':''):input
+ return {bars,sheet:toKeys(sheet),div,beats,count}
+}
+function bgRead(data,i=0){
+ if(!data||typeof data.title!=='string'||!data.title.trim())throw Error('请填写曲名 title。')
+ const bpm=bgTempo(data.bpm),meta=bgMetadata(data)
+ return {...bgParse(data.sheet,i),title:data.title.trim(),bpm,meta}
+}
+function bgExpand(song,grid=song.div){
+ if(!bgGrid(grid)||grid%song.div||grid*song.beats>BG_MAX_CELLS)throw Error('合并后节拍过密，请单独导入。')
+ let playing=false
+ return song.bars.map(bar=>bar.map(t=>{
+  const n=grid/t.length
+  let out=''
+  for(const symbol of t){
+   if(symbol!=='-')playing=symbol!=='0'
+   const key=symbol[0]==='('?('['+symbol.slice(1,-1)+']'):symbol
+   out+=playing?(key==='-'?'—':key)+'—'.repeat(n-1):'_'.repeat(n)
+  }
+  return out
+ }).join(' ')).join('\n')
+}
+function bgStretch(line,factor){
+ if(factor===1||!line)return line
+ const notes=parse(line)
+ if(!Number.isInteger(factor)||!notes||duration(notes)*factor>BG_MAX_CELLS)throw Error('其他轨道无法按新节拍展开，请先修正或分段。')
+ return line.replace(/\[[1-7]{2,3}\]|[0-7][̣̇]?|[_—-]/g,c=>c+(c==='_'||c==='0'?'_':'—').repeat(factor-1))
+}
+function bgCompress(line,div){
+ if(!bgGrid(div))throw Error('节拍精度无效。')
+ if(!parse(line))throw Error('请先修正谱面。')
+ const tokens=line.match(/\[[1-7]{2,3}\]|[0-7][̣̇]?|[_—-]/g)||[]
+ const beats=[]
+ let playing=false
+ const pad=(div-tokens.length%div)%div
+ for(let start=0;start<tokens.length;start+=div){
+  let pattern=[],step=div
+  for(let k=0;k<div;k++){
+   const c=tokens[start+k]||'_'
+   let v='-'
+   if(c==='_'||c==='0'){
+    if(playing||k===0)v='0'
+    playing=false
+   }else if(c!=='—'&&c!=='-'){
+    v=c[0]==='['?'('+c.slice(1,-1)+')':c
+    playing=true
+   }
+   if(v!=='-'&&k)step=bgGcd(step,k)
+   pattern.push(v)
+  }
+  const t=pattern.filter((_,i)=>i%step===0).join('')
+  beats.push(step===div?t:'['+t+']')
+ }
+ let sheet=''
+ for(let j=0;j<beats.length;j+=4)sheet+=(j?(j%8?' ':'\n'):'')+beats.slice(j,j+4).join(' ')+' |'
+ return {sheet:toKeys(sheet),pad}
+}
+function bgMarks(text,div,limit){
+ const marks=[]
+ let note='0'
+ for(const beat of text.matchAll(/\[[^\]]+\]|\([1-7ASDFJKL]{2,3}\)|[1-7ASDFJKL][̣̇]?|[0-]/gi)){
+  const steps=[...beat[0].matchAll(/\([1-7ASDFJKL]{2,3}\)|[1-7ASDFJKL][̣̇]?|[0-]/gi)]
+  for(const step of steps){
+   const start=beat.index+step.index,c=step[0],hold=c==='-'
+   if(!hold)note=c
+   const cell={start,end:start+c.length,note,hold}
+   for(let j=0;j<div/steps.length&&marks.length<limit;j++)marks.push(cell)
+  }
+ }
+ return marks
+}
+function bgSetGrid(div){
+ if(!bgGrid(+div))throw Error('每拍格数无效。')
+ const el=$('division'),s=String(div)
+ if(![...el.options].some(x=>x.value===s))el.add(new Option(s,s))
+ el.value=priorSettings.division=s
+}
+let bgSaved=[null,null,null,null]
+const bgDraft=[null,null,null,null]
+function bgReset(saved){
+ bgDraft.fill(null)
+ bgSaved=Array.from({length:4},(_,i)=>saved?.[i]||null)
+}
+function bgSheet(i){
+ if(bgDraft[i])return bgDraft[i].sheet
+ return bgSaved[i]?.sheet??bgCompress(scores[i],+$('division').value).sheet
+}
+function bgText(i,alpha){const sheet=bgSheet(i);return alpha?sheet:toDigits(sheet)}
+function bgClean(ids){
+ const bad=ids.find(i=>bgDraft[i])
+ if(bad!=null)throw Error(name(bad)+' · '+bgDraft[bad].error)
+}
+function bgWrite(raw,i){
+ const text=raw.toUpperCase().replace(/（/g,'(').replace(/）/g,')')
+ try{
+  const parsed=bgParse(text,i,true),before=+$('division').value
+  const keep=scores.some((s,k)=>k!==i&&s)
+  const div=keep?bgLcm(before,parsed.div):parsed.div
+  const lines=scores.map((s,k)=>k===i?bgExpand(parsed,div):bgStretch(s,div/before))
+  bgSetGrid(div)
+  scores.splice(0,4,...lines)
+  bgSaved[i]={sheet:parsed.sheet,meta:bgSaved[i]?.meta||{}}
+  bgDraft[i]=null
+ }catch(e){
+  bgDraft[i]={sheet:toKeys(text),error:e.message}
+  scores[i]=''
+ }
+}
+function bgRecord(i,title=songName()){
+ bgClean([i])
+ if(!validTrack(scores[i],i)||!/[1-7]/.test(scores[i]))throw Error('请先填写当前轨的有效音符。')
+ const sheet=bgSheet(i).replace(/\(([ASDFJKL]{2,3})\)/g,(_,keys)=>keys.at(-1)).replace(/[̣̇]/g,'')
+ const data={title:title.trim(),bpm:+$('bpm').value,sheet,...bgMetadata(bgSaved[i]?.meta||{})}
+ bgRead(data)
+ return data
+}
+function bgWarning(i){
+ let text=''
+ if(ensemble)text+='仅导出当前'+name(i)+'轨。'
+ if(i!==0)text+='布谷会用竖笛音色播放。'
+ const sheet=bgSheet(i)
+ const chords=sheet.match(/\(/g)?.length||0
+ if(chords)text+=chords+' 处同按仅导出末键。'
+ if(/[̣̇]/.test(sheet))text+='八度标记将省略。'
+ if(duration(parse(scores[i])||[])%(+$('division').value))text+='末拍补休止。'
+ return text
+}
+function bgKey(symbol){
+ const el=$('score'),a=el.selectionStart,b=el.selectionEnd
+ const left=el.value.slice(0,a),right=el.value.slice(b)
+ const inGroup=left.lastIndexOf('[')>left.lastIndexOf(']')||left.lastIndexOf('(')>left.lastIndexOf(')')
+ const lead=!inGroup&&left&&!/[\s|]$/.test(left)?' ':''
+ const end=!inGroup&&right&&!/^[\s|]/.test(right)?' ':''
+ insertText(el,lead+symbol+end)
+ if(end)el.setSelectionRange(a+lead.length+symbol.length,a+lead.length+symbol.length)
+}
+function bgGroup(chord){
+ const el=$('score'),a=el.selectionStart,b=el.selectionEnd
+ let inner=el.value.slice(a,b).trim()
+ const pair=chord?'()':'[]'
+ if(!inner){
+  const prev=el.value.slice(0,a),gap=prev&&!/[\s|[(]$/.test(prev)?' ':''
+  insertText(el,gap+pair);el.setSelectionRange(a+gap.length+1,a+gap.length+1)
+  return
+ }
+ if(inner.includes('|')){$('status').textContent='请选择同一小节内的音符。';return}
+ const unwrap=inner.startsWith(pair[0])&&inner.endsWith(pair[1])&&!inner.slice(1,-1).includes(pair[0])
+ if(unwrap||chord&&/^\[[1-7ASDFJKL]{2,3}\]$/i.test(inner)||!chord&&/^\([1-7ASDFJKL]{2,3}\)$/i.test(inner))inner=inner.slice(1,-1)
+ const compact=inner.replace(/\s+/g,'')
+ const atoms=compact.match(/\([1-7ASDFJKL]{2,3}\)|[1-7ASDFJKL][̣̇]?|[0-]/gi)||[]
+ if(!atoms.length||atoms.join('')!==compact){$('status').textContent='请选择完整的音符或一组方括号。';return}
+ const prefix=el.value.slice(0,a),inside=prefix.lastIndexOf('[')>prefix.lastIndexOf(']')
+ const result=unwrap?atoms.join(inside?'':' '):pair[0]+compact+pair[1]
+ if(!unwrap){
+  try{bgParse(result,current,true)}
+  catch(e){$('status').textContent=chord?'同按请选择 2–3 个不同的音。':e.message;return}
+ }
+ bgKey(result)
+}
+$('bgImportHere').onclick=()=>bgOpen()
+for(const el of [$('keys'),$('stackTools')])el.addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault()})
+function bgEditor(){
+ const el=$('score'),pos=el.selectionStart
+ if(/^\s*\{/.test(el.value)){const s=el.value;render();bgOpen(s);return}
+ bgWrite(el.value,current)
+ const v=tab?toKeys(el.value.toUpperCase()):toDigits(el.value)
+ if(v!==el.value){el.value=v;el.setSelectionRange(pos,pos)}
+ refresh()
+}
+function bgDraw(){
+ $('caption').textContent=percussion(current)?'4 → F　5 → J　·　单击发音':current===2?'吉他 · 1–7 对应 C、Dm、Em、F、G、Am、G7':'一拍一组，空格分拍，| 分小节'
+ $('stackHint').textContent=tab?'[AS] 依次各半拍，(AS) 同按一拍。':'[12] 依次各半拍，(12) 同按一拍。'
+ $('score').placeholder=percussion(current)?(tab?'F [FJ] 0 (FJ) |':'4 [45] 0 (45) |'):tab?'A [-S] D 0 | [JKL] - (AD) - |':'1 [-2] 3 0 | [567] - (13) - |'
+}
+function bgControls(){
+ const err=bgDraft[current]?.error
+ const locked=bgDraft.some(Boolean)
+ if(err){$('status').textContent=err;$('count').textContent='请检查输入'}
+ else if(locked)$('status').textContent='请先修正'+name(bgDraft.findIndex(Boolean))+'谱面的输入。'
+ else if(tab!==2){
+  const beats=Math.ceil(duration(parse(scores[current])||[])/+$('division').value)
+  $('count').textContent=beats+' 拍'
+ }
+ $('bgTarget').textContent=err?'':bgWarning(current)
+ $('bgJson').disabled=$('bgDownload').disabled=!!err||!/[1-7]/.test(scores[current])
+ if(err)$('save').disabled=$('copy').disabled=true
+ $('saveLocal').disabled=$('duplicate').disabled=locked
+ $('listenAll').disabled=selected().some(i=>!!bgDraft[i])
+ $('listenOne').disabled=!!err
+}
+async function bgSend(copy){
+ try{
+  const data=bgRecord(current)
+  const warning=bgWarning(current)
+  if((/\(|[̣̇]/.test(bgSheet(current)))&&!confirm('布谷小调只支持七键单旋律。'+warning+'听谱原谱不变，继续导出吗？'))return
+  const text=JSON.stringify(data,null,2)
+  if(copy){
+   try{await navigator.clipboard.writeText(text)}
+   catch{prompt('复制此 JSON，再粘贴到布谷小调「AI 导入」',text);return}
+  }else sendFile(new Blob([text],{type:'application/json'}),name(current)+'-布谷小调.json')
+  $('status').textContent=(copy?'已复制 JSON，可粘贴到布谷小调「AI 导入」。':'已生成布谷小调 JSON。')+warning
+ }catch(e){$('status').textContent=e.message}
+}
+let bgCollection=null,bgFileRev=0
+function bgFeedback(msg,bad=false){
+ $('bgFeedback').textContent=msg
+ $('bgFeedback').classList.toggle('bad',bad)
+ $('bgApply').disabled=bad
+}
+function bgData(){
+ const raw=$('bgInput').value.trim()
+ const record=bgCollection?bgCollection[$('bgList').value]:/^\s*(?:\{|\[\s*\{)/.test(raw)?JSON.parse(raw):{title:$('bgTitle').value.trim()||'导入的乐谱',bpm:Number($('bgSpeed').value),sheet:raw}
+ if(!record)throw Error('请选择一首乐谱。')
+ return bgRead(record)
+}
+function bgCheck(){
+ const s=$('bgInput').value.trim()
+ const json=/^(?:\{|\[\s*\{)/.test(s)
+ $('bgFields').hidden=!!bgCollection||json
+ try{
+  if(!bgCollection&&!s){bgFeedback('请选择文件或粘贴曲谱。',true);$('bgFeedback').classList.remove('bad');return}
+  if(!bgCollection&&json){
+   const v=JSON.parse(s),rows=Array.isArray(v)?v:v.songs
+   if(Array.isArray(rows)){
+    if(!rows.length||rows.length>3000)throw Error('曲库应包含 1–3000 首曲谱。')
+    bgCollection=rows;$('bgInput').hidden=true;$('bgChooser').hidden=false
+    $('bgFind').value='';bgSearch();return
+   }
+  }
+  const d=bgData()
+  bgFeedback('《'+d.title+'》 · '+d.bpm+' BPM · '+d.beats+' 拍 · '+d.count+' 音'+(d.meta.author?' · 编谱 '+d.meta.author:''))
+ }catch(e){bgFeedback(e instanceof SyntaxError?'JSON 格式不完整，请检查引号和逗号。':e.message,true)}
+}
+function bgSearch(){
+ const search=$('bgFind').value.trim().toLowerCase()
+ const query=search.match(/[?&]id=([a-z0-9]{8})(?:&|$)/)?.[1]||search
+ const list=$('bgList')
+ list.replaceChildren()
+ bgCollection.forEach((row,i)=>{
+  if(!row||typeof row.title!=='string')return
+  if(![row.title,row.subtitle,row.author,row.id].some(v=>typeof v==='string'&&v.toLowerCase().includes(query)))return
+  list.add(new Option(row.title+' · '+row.bpm+' BPM'+(typeof row.author==='string'?' · '+row.author:''),String(i)))
+ })
+ bgCheck()
+}
+function bgSetText(text){
+ bgCollection=null;$('bgChooser').hidden=true;$('bgInput').hidden=false
+ $('bgInput').value=text;bgCheck()
+}
+function bgOpen(text=''){
+ bgFileRev++
+ $('bgTitle').value='';$('bgSpeed').value=$('bpm').value||'120'
+ if(!$('bgDialog').open)$('bgDialog').showModal()
+ bgSetText(text)
+}
+async function bgFile(file){
+ if(!file)return
+ bgOpen()
+ const rev=bgFileRev
+ try{
+  if(file.size>4000000)throw Error('曲谱文件请小于 4 MB。')
+  const s=await file.text()
+  if(rev!==bgFileRev||!$('bgDialog').open)return
+  $('bgTitle').value=file.name.replace(/\.(json|txt)$/i,'')
+  bgSetText(s)
+ }catch(e){if(rev===bgFileRev)bgFeedback(e.message,true)}
+}
+async function bgApply(){
+ try{
+  if(analyzing||busy||extracting||false)throw Error('请等待当前操作结束。')
+  const song=bgData(),line=bgExpand(song)
+  if(dirty()&&!confirm('导入为新谱会替换当前未保存的修改，继续吗？'))return
+  await loadAudio(null)
+  endPreview();stopClip();audio.pause()
+  opened=null;draftName=song.title;baseline=''
+  bgReset();bgSaved[0]={sheet:song.sheet,meta:song.meta}
+  scores.splice(0,4,line,'','','');
+  ensemble=false;group=[0,1,2,3];current=solo=0;tab=1
+  $('multiKeys').checked=line.includes('[')
+  $('bpm').value=priorSettings.bpm=String(song.bpm);bgSetGrid(song.div)
+  $('bgDialog').close();render();if(typeof pageAt==='function')pageAt(2)
+  $('notice').textContent='已导入《'+song.title+'》，可试听或保存到乐谱管理器。'
+ }catch(e){bgFeedback(e.message,true)}
+}
+$('bgImport').onclick=()=>bgOpen()
+$('bgJson').onclick=()=>bgSend(true)
+$('bgDownload').onclick=()=>bgSend(false)
+$('bgBrowse').onclick=()=>$('bgFile').click()
+$('bgFile').onchange=e=>{const f=e.target.files[0];e.target.value='';bgFile(f)}
+$('bgClose').onclick=$('bgCancel').onclick=()=>$('bgDialog').close()
+$('bgDialog').onclose=()=>{bgFileRev++;bgCollection=null;$('bgInput').value='';$('bgList').replaceChildren()}
+$('bgInput').oninput=()=>{bgFileRev++;bgCheck()}
+$('bgTitle').oninput=$('bgSpeed').oninput=$('bgList').onchange=bgCheck
+$('bgFind').oninput=bgSearch
+$('bgApply').onclick=bgApply
+$('bgExample').onclick=()=>{bgFileRev++;bgSetText(JSON.stringify({title:'分拍练习',bpm:120,sheet:'A [-S] D 0 | [JKL] - J - |'},null,2))}
+$('score').addEventListener('paste',e=>{
+ const text=e.clipboardData?.getData('text/plain')||''
+ if(/^\s*(?:\{|\[\s*\{)/.test(text)){e.preventDefault();bgOpen(text)}
+})
+$('score').addEventListener('blur',()=>{
+ if(tab!==2&&!bgDraft[current]&&$('score').value!==value()){
+  const el=$('score'),a=el.selectionStart,b=el.selectionEnd
+  el.value=value();el.setSelectionRange(Math.min(a,el.value.length),Math.min(b,el.value.length))
+ }
+})
+$('splitButton').onclick=()=>bgGroup(false)
+$('barButton').onclick=()=>bgKey('|')
+
+
 const credit='工具作者星空码MG7XQFMI支持作者请为作者的岛点赞谢谢'
 function canonical(s){
  let rest=false
@@ -5054,6 +5454,7 @@ function validTrack(s,i){
  return typeof s==='string'&&s.length<=500000&&(!percussion(i)||!/[12367]/.test(s))&&!!parse(s,i)
 }
 function ensureTracks(ids){
+ bgClean(ids)
  if(!$('bpm').checkValidity())throw Error('请先检查速度。')
  if(!ids.some(i=>/[1-7]/.test(scores[i])))throw Error('请先生成或填写乐谱。')
  for(const i of ids)if(!validTrack(scores[i],i))throw Error('请检查'+name(i)+'的音符或延音。')
@@ -5067,9 +5468,15 @@ function picture(alpha){
  ensureTracks([current])
  const mode=ensemble?'合奏':'独奏',type=alpha?'字母谱':'数字谱',track=name(current)
  const rows=[]
- for(const line of (alpha?toKeys(scores[current]):scores[current]).split(/[\n\\]+/)){
-  const cells=line.match(/\[[1-7ASDFJKL]{2,3}\]|[1-7ASDFJKL][̣̇]?|[_—]/g)||[]
-  for(let k=0;k<cells.length;k+=16)rows.push(cells.slice(k,k+16))
+ for(const line of bgText(current,alpha).split(/\n+/)){
+  let row=[],width=0
+  for(const token of line.match(/[^|\s]+|\|/g)||[]){
+   const span=token==='|'?21:Math.max(49,token.length*16+17)
+   if(span>934)throw Error('单拍内容过长，请减少分拍后再导出图片。')
+   if(width+span>939){rows.push(row);row=[];width=0}
+   row.push({token,span});width+=span
+  }
+  if(row.length)rows.push(row)
  }
  const cols=Math.ceil(rows.length/220),n=Math.ceil(rows.length/cols)
  const c=document.createElement('canvas'),w=c.width=1120*cols,h=c.height=310+n*68
@@ -5084,25 +5491,20 @@ function picture(alpha){
   g.save();g.translate(col*1120,0)
   g.fillStyle='#123b40';g.fillRect(0,0,1120,164)
   draw(songName(),54,71,43,'white',true)
-  draw([track,ensemble?'合奏（'+selected().map(name).join('、')+'）':mode,type,$('bpm').value+' BPM','每拍 '+$('division').value+' 格'].join('   /   '),56,126,26,'#a3efdb')
+  draw([track,ensemble?'合奏（'+selected().map(name).join('、')+'）':mode,type,$('bpm').value+' BPM','空格分拍 · | 分小节'].join('   /   '),56,126,26,'#a3efdb')
   for(let k=0;k<n;k++){
    const index=col*n+k,row=rows[index];if(!row)break
    const y=190+k*68
    g.fillStyle=k%2?'#eff6f3':'white';g.fillRect(40,y,1040,68)
    draw(String(index+1).padStart(2,'0'),52,y+42,18,'#65847e')
-   row.forEach((cell,j)=>{
-    const x=130+j*58+Math.floor(j/4)*9
-    g.textAlign='center'
-    if(cell.startsWith('[')){
-     draw(cell,x,y+44,24,'#007867',true,55)
-     g.textAlign='left';return
+    let x=122
+    for(const {token,span} of row){
+     const accent=token.includes('(')?'#965220':token.includes('[')?'#007867':'0-|'.includes(token)?'#63797e':'#14383c'
+     draw(token,x,y+44,token.length===1?31:26,accent,true,span-6)
+     x+=span
     }
-    draw(cell[0],x,y+46,34,cell==='_'?'#537770':cell==='—'?'#00816b':'#14383c',true)
-    if(cell.length>1){g.beginPath();g.arc(x,y+(cell[1]==='̇'?9:56),3,0,Math.PI*2);g.fill()}
-    g.textAlign='left'
-   })
   }
-  draw(current===0?(scores[0].includes('[')?'_  间隔一格     —  延续一格     方括号内同按，占一格，延续末键':'_  间隔一格      —  延续一格      上点高八度 · 下点低八度'):'_  间隔一格      —  延续一格      方括号内同时按下，共占一格',52,h-72,22,'#476d68')
+  draw('0 休止     - 延续     [ ] 一拍内依次弹     ( ) 同时按，延续末键',52,h-72,22,'#476d68')
   draw(credit,52,h-27,23,'#476d68',true)
   draw('听谱   '+(col+1)+' / '+cols,908,h-27,21,'#537770')
   g.restore()
@@ -5115,7 +5517,7 @@ for(const [id,alpha] of [['pngNum',false],['pngAlpha',true]])$(id).onclick=()=>{
 async function encodeSong(){
  const ids=selected()
  ensureTracks(ids)
- const packet=[songName(),+$('bpm').value,+$('division').value,ids,ids.map(i=>scores[i])]
+ const packet=[songName(),+$('bpm').value,ids,ids.map(i=>({sheet:bgSheet(i),...bgMetadata(bgSaved[i]?.meta||{})}))]
  if($('multiKeys').checked)packet.push(true)
  const raw=JSON.stringify(packet)
  if(raw.length>500000)throw Error('请将过长的乐谱分段导出。')
@@ -5123,11 +5525,11 @@ async function encodeSong(){
  const bytes=new Uint8Array(await new Response(stream).arrayBuffer())
  let binary=''
  for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192))
- return 'TP1.'+btoa(binary).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+ return 'TP2.'+btoa(binary).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
 }
 async function decodeSong(code){
  code=code.replace(/\s/g,'')
- if(code.length>3000000||!/^TP1\.[\w-]+$/.test(code))throw Error()
+ if(code.length>3000000||!/^TP2\.[\w-]+$/.test(code))throw Error()
  const bytes=Uint8Array.from(atob(code.slice(4).replaceAll('-','+').replaceAll('_','/')),x=>x.charCodeAt(0))
  const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader()
  const chunks=[];let size=0
@@ -5136,11 +5538,16 @@ async function decodeSong(code){
   if((size+=value.length)>2000000){await reader.cancel();throw Error()}
   chunks.push(value)
  }
- const [title,bpm,div,ids,tracks,multi=false]=JSON.parse(await new Blob(chunks).text())
- if(typeof title!=='string'||!title.trim()||!Number.isInteger(bpm)||bpm<30||bpm>300||![1,2,4].includes(div)
-  ||!Array.isArray(ids)||!Array.isArray(tracks)||!ids.length||ids.length!==tracks.length||new Set(ids).size!==ids.length
-  ||ids.some((i,k)=>![0,1,2,3].includes(i)||!validTrack(tracks[k],i)))throw Error()
- return {title,bpm,div,ids,tracks,multi:multi===true}
+ const [title,bpm,ids,parts,multi=false]=JSON.parse(await new Blob(chunks).text())
+ if(typeof title!=='string'||!title.trim()||!Array.isArray(ids)||!Array.isArray(parts)||!ids.length||ids.length!==parts.length||new Set(ids).size!==ids.length||ids.some(i=>![0,1,2,3].includes(i)))throw Error()
+ bgTempo(bpm)
+ const parsed=parts.map((p,k)=>({...bgParse(p.sheet,ids[k],true),meta:bgMetadata(p)}))
+ const div=parsed.reduce((d,p)=>bgLcm(d,p.div),1)
+ const tracks=parsed.map(p=>bgExpand(p,div))
+ if(!tracks.some(s=>/[1-7]/.test(s)))throw Error()
+ const notation=Array(4).fill(null)
+ parsed.forEach((p,k)=>notation[ids[k]]={sheet:p.sheet,meta:p.meta})
+ return {title,bpm,div,ids,tracks,notation,multi:multi===true}
 }
 function describeSong(title,ids,bpm){
  return '《'+title+'》 · '+(ids.length>1?'合奏':'独奏')+' · '+ids.map(name).join('、')+' · '+bpm+' BPM'
@@ -5180,11 +5587,11 @@ $('readCode').onclick=async()=>{
  if(dirty()&&!confirm('导入将替换当前未保存的修改，继续吗？'))return
  const {title:t,bpm,div,ids,tracks}=data
  await loadAudio(null);endPreview();audio.pause();opened=null;draftName=t;baseline=''
- scores.fill('');
+ scores.fill('');bgReset(data.notation);
  ids.forEach((i,k)=>scores[i]=canonical(tracks[k]))
  $('multiKeys').checked=data.multi
  current=solo=ids[0];ensemble=ids.length>1;group=ensemble?ids:[0,1,2,3];tab=0
- $('bpm').value=priorSettings.bpm=String(bpm);$('division').value=priorSettings.division=String(div)
+ $('bpm').value=priorSettings.bpm=String(bpm);bgSetGrid(div)
  $('codeBox').close();render();$('notice').textContent='已导入 '+(ensemble?'合奏':'独奏')+' · '+ids.map(name).join('、')+'，请保存为新乐谱。'
 }
 

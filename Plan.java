@@ -11,7 +11,7 @@ final class Plan {
    at=t;span=ms;keys=k;
    // Only reserve room for lifting a finger when another key immediately
    // follows. A written rest already provides that room.
-   release=Math.min(spacing,Math.max(18,span-56));
+   release=Math.min(Math.min(spacing,Math.max(18,span-56)),span/2);
    int budget=connected?span-release:span;
    hold=sustain?budget:Math.min(52,budget);
    instant=flute?Math.min(55,hold):hold;
@@ -30,20 +30,22 @@ final class Plan {
  final List<Hit> hits=new ArrayList<>();
  final int instrument,repeat,release;
  final double unit;
+ final int ticksPerMinute;
  final boolean legato;
  int cells,duration;
  Plan(int type,int bpm,int div,int times,boolean join){this(type,bpm,div,times,join,48);}
  Plan(int type,int bpm,int div,int times,boolean join,int spacing){
-  if(type<0||type>3||bpm<30||bpm>300||(div!=1&&div!=2&&div!=4)||times<1||times>99)throw new IllegalArgumentException();
+  if(type<0||type>3||bpm<20||bpm>400||div<1||div>840||times<1||times>99)throw new IllegalArgumentException();
   if(spacing!=24&&spacing!=48&&spacing!=72)throw new IllegalArgumentException();
-  instrument=type;unit=60000.0/bpm/div;repeat=times;legato=join;release=spacing;
+  instrument=type;ticksPerMinute=bpm*div;unit=60000.0/ticksPerMinute;repeat=times;legato=join;release=spacing;
  }
  void add(String keys,int length){
   if(length<=0||length>100000||cells+length>100000||keys.length()<1||keys.length()>3)throw new IllegalArgumentException();
   int at=duration;
-  cells+=length;duration=(int)Math.round(cells*unit);
+  cells+=length;duration=(int)((cells*60000L+ticksPerMinute/2)/ticksPerMinute);
   if(duration>3600000)throw new IllegalArgumentException();
   if(keys.equals("0"))return;
+  if(duration<=at)throw new IllegalArgumentException();
   for(int j=0;j<keys.length();j++){
    char k=keys.charAt(j);
    if(k<'1'||k>'7'||keys.indexOf(k)!=j||((instrument%2)==1&&k!='4'&&k!='5'))throw new IllegalArgumentException();

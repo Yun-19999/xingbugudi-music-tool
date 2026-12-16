@@ -17,7 +17,7 @@ async function choosePack(i){
   $('notice').textContent='正在载入 '+m.title
   endPreview();stopClip();audio.pause()
   await loadAudio(null)
-  activePack=i
+  bgReset();activePack=i
   scores.splice(0,4,...m.solo)
   $('flowSolo').checked=true
   ensemble=false;solo=current=tab=0;group=[0,1,2,3]
@@ -48,7 +48,7 @@ $('liveSong').onclick=async()=>{
  if(dirty()&&!confirm('当前有未保存的修改，打开实奏接续版吗？'))return
  endPreview();stopClip();audio.pause()
  await loadAudio(null)
- opened=null;draftName='昔链 · 实奏接续'
+ bgReset();opened=null;draftName='昔链 · 实奏接续'
  scores.splice(0,4,liveScore,'','','')
  ensemble=false;solo=current=tab=0;group=[0,1,2,3]
  $('multiKeys').checked=false
@@ -106,6 +106,7 @@ $('arm').onclick=()=>{
  try{
   if(busy||analyzing)throw Error('请等待转谱完成')
   ensureTracks([current])
+  bgClean([current])
   const raw=parse(scores[current],current)
   if(!raw||raw.some(n=>n.octave))throw Error('请使用七键谱，手机无法点按高低八度标记')
   if(!$('times').reportValidity())return

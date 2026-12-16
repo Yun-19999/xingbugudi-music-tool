@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.xingbumusic.tingpu" android:versionCode="13" android:versionName="2.0.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.xingbumusic.tingpu" android:versionCode="14" android:versionName="2.0.2">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
  <application android:label="听谱 · 自动演奏" android:icon="@drawable/ic_note" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false" android:largeHeap="true">
  <activity android:name=".Main" android:exported="true" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout|uiMode|density" android:windowSoftInputMode="adjustResize">
