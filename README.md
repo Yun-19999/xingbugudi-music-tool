@@ -1,17 +1,32 @@
-# 星布谷地生成简谱和自动演奏工具
+# 听谱 · 星布谷地生成简谱和自动演奏工具
 
-[下载 Windows 64 位版](https://github.com/Yun-19999/xingbugudi-music-tool/releases/latest)
+[下载 2.0.0](https://github.com/Yun-19999/xingbugudi-music-tool/releases/tag/v2.0.0) · [所有版本](https://github.com/Yun-19999/xingbugudi-music-tool/releases)
 
-在发布页的 **Assets** 中下载 Windows 压缩包，解压后双击「听谱.exe」。建议安装 Microsoft Edge。
+| 平台 | 下载文件 | 功能 |
+| --- | --- | --- |
+| Windows x64 | `TingPu-Windows-x64-2.0.0.zip` | 纯转谱、编辑、试听和导出，不模拟键盘 |
+| Android 8.0 及以上 | `TingPu-Android-2.0.0.apk` | 本地转谱、曲库、乐器试听和浮窗自动演奏 |
 
-## 从音频生成简谱
+Windows 解压后运行「听谱-自动转谱版.exe」，需要 Microsoft Edge。主程序可独立快速转谱。要使用本地人声分析，可另装 ROSVOT 模型包。将解压得到的 `ROSVOT` 文件夹放在 EXE 旁边，重新打开听谱。
 
-1. 导入音乐，设置 BPM，选择竖笛、沙锤、吉他或小军鼓。合奏时可选 2～4 件乐器，也可以使用推荐组合。
-2. 点击「从音频生成曲谱」，在数字谱、键盘谱和键盘命令之间切换。复杂合奏可能出现误识别，请先核对各轨。
-3. 数字 1～7 对应 A、S、D、F、J、K、L。竖笛每个 `-` 延长一格，`0` 表示休止。沙锤和小军鼓使用 F、J。
+Android 公开版内置《昔链》、Moon Halo、《我不曾忘记》、TruE 的独奏与合奏谱，另有《昔链》实奏接续谱。保留乐器采样，不含四首歌曲的原曲录音。点曲名可试听和演奏。重新转谱请自行导入本地音频或视频。旧版升级建议先导出谱码，使用同一签名的 APK 覆盖安装。旧谱关联的内置原曲不再提供。
 
-## 自动演奏
+## 转谱与演奏
 
-选择声部和播放次数，点击「播放当前轨」，在 3 秒内切换到演奏窗口。按 **F8** 暂停或继续，按 **F9** 停止。切换到其他窗口时自动暂停。
+1. 导入音乐或视频，选择要转谱的片段，设置 BPM，选择独奏或合奏。竖笛、沙锤、吉他、小军鼓可任意组合。
+2. 生成后试听各轨。数字 1 到 7 对应 A、S、D、F、J、K、L。下划线表示间隔，长横线延续前音，方括号表示同按。沙锤和小军鼓使用 F、J。
+3. 可在本机保存乐谱，或导出数字谱、字母谱 PNG 和压缩谱码。通过谱码可跨平台分享编配，音频不随谱码传输。
+4. Android 自动演奏需手动启用听谱无障碍服务。在目标乐器界面校准键位，选好声部后从浮窗开始。可以暂停、停止、循环和切换已保存的乐谱。仅在允许自动操作的场景使用，游戏规则及实际触控效果请自行确认。仅转谱、试听无需启用该服务。
 
-音频在本机分析。曲谱保存在 `%LOCALAPPDATA%\TingPu\Scores`，请单独保留原始音频。
+## 从源码构建
+
+在 Windows 上打开项目根目录，使用 PowerShell。产物写入 `dist`。两个平台共用 `scoreOnly.html` 的转谱、编辑、乐器采样和试听代码。
+
+- **Windows** 使用 .NET Framework 4.x 的 64 位 C# 编译器，运行 `./build-windows.ps1`。桌面启动程序为 `ScoreOnly.cs`。未安装离线模型时可用快速转谱。
+- **Android** 使用 Python 3.10 或更高版本、JDK 17、Android SDK Platform 36 和 Build Tools 36.0.0。配置 `JAVA_HOME`、`ANDROID_HOME`，确保 `python` 可用，运行 `./build-android.ps1`。脚本从 `scores.json` 和共用页面生成安卓资源，编译 Java、打包并签名。首次构建会在当前用户的 `.android/tingpu-local-build` 下创建本地签名，私钥不要提交。自行签名的 APK 不能直接覆盖官方包。
+- **可选人声模型** 运行环境为 Windows x64 Python 3.12、PyTorch CPU。发行模型包解压后可直接使用。自定义推理逻辑见 `infer.py`，适配的模型定义见 `ROSVOT-modules.zip`，在 `ROSVOT` 目录解压并保留 `modules` 层级。运行时和权重不在源码包内。
+
+模型代码基于 [ROSVOT](https://github.com/RickyL-2000/ROSVOT)，许可见 [LICENSE-ROSVOT.txt](LICENSE-ROSVOT.txt)。七键编配参考了[布谷小调](https://github.com/yixiaojiu/bugu-tunes)的移调思路。
+
+工具作者星空码 **MG7XQFMI**。支持作者请为作者的岛点赞，谢谢。
+
