@@ -36,7 +36,7 @@ final class BuguLibrary {
     connection.setConnectTimeout(5500);connection.setReadTimeout(6500);
     connection.setInstanceFollowRedirects(false);connection.setUseCaches(false);
     connection.setRequestProperty("Accept","application/json");
-    connection.setRequestProperty("User-Agent","TingPu/2.0.3-beta");
+    connection.setRequestProperty("User-Agent","TingPu/2.1.0");
     if(connection.getResponseCode()!=200||connection.getContentLengthLong()>LIMIT)throw new IOException();
     ByteArrayOutputStream bytes=new ByteArrayOutputStream();
     long start=System.nanoTime();

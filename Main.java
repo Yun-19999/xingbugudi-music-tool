@@ -80,7 +80,7 @@ public final class Main extends Activity {
  void settings(){
   new AlertDialog.Builder(this).setTitle("启用按谱点按").setMessage("开启后，听谱会显示悬浮控制条，使用窗口切换事件确认你校准的应用。只有你在浮窗点开始后，才会按乐谱在校准位置点按或长按。误触打断时会自动续奏，可点停止结束。不读取屏幕内容。仅在打开或刷新布谷小调时联网读取公开曲谱，搜索与点按均在本机处理。切换应用或锁屏会停止。可以随时在系统中关闭。请只在允许自动演奏的场景使用。")
    .setNegativeButton("取消",null).setPositiveButton("打开无障碍设置",(d,w)->{
-    try{startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));}catch(Exception e){say("请在系统设置的无障碍中找到听谱测试版");}
+    try{startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));}catch(Exception e){say("请在系统设置的无障碍中找到听谱");}
    }).show();
  }
  final class Bridge {

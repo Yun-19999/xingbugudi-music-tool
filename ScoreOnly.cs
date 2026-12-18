@@ -10,16 +10,16 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
-[assembly: AssemblyVersion("2.0.3.0")]
-[assembly: AssemblyFileVersion("2.0.3.0")]
-[assembly: AssemblyInformationalVersion("2.0.3-beta.1")]
-[assembly: AssemblyTitle("听谱 · 转谱测试版")]
+[assembly: AssemblyVersion("2.1.0.0")]
+[assembly: AssemblyFileVersion("2.1.0.0")]
+[assembly: AssemblyInformationalVersion("2.1.0")]
+[assembly: AssemblyTitle("听谱 · 自动转谱版")]
 [assembly: AssemblyProduct("听谱")]
 class ScoreOnly {
  static readonly object gate=new object();
  static long heartbeat=DateTime.UtcNow.Ticks;
  static bool Expired(){return DateTime.UtcNow.Ticks-Interlocked.Read(ref heartbeat)>TimeSpan.FromSeconds(75).Ticks;}
- static readonly string library=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TingPu","ScoreOnlyBeta");
+ static readonly string library=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TingPu","ScoreOnly");
  static string MediaKey(Dictionary<string,object> record){
   if(!record.ContainsKey("media")||record["media"]==null)return "";
   var media=(Dictionary<string,object>)record["media"];
@@ -206,7 +206,7 @@ static class VocalHost {
    var request=(HttpWebRequest)WebRequest.Create("https://bugu-tunes.yixiaojiu.top"+
       (community?"/api/v1/songs":"/client/songs.json"));
    request.Method="GET";request.AllowAutoRedirect=false;
-   request.Accept="application/json";request.UserAgent="TingPu/2.0.3-beta";
+   request.Accept="application/json";request.UserAgent="TingPu/2.1.0";
    request.Timeout=8500;request.ReadWriteTimeout=6000;
    request.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;
    request.CachePolicy=new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);

@@ -11,9 +11,9 @@ def sub(a,b):
  global html
  assert a in html,a
  html=html.replace(a,b)
-sub('<title>听谱 · 转谱测试版 2.0.3-beta.1</title>','''<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' blob:; media-src blob:; img-src data: blob:; base-uri 'none'; form-action 'none'"><title>听谱 · 手机演奏测试版 2.0.3-beta.1</title>''')
+sub('<title>听谱 · 自动转谱版 2.1.0</title>','''<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' blob:; media-src blob:; img-src data: blob:; base-uri 'none'; form-action 'none'"><title>听谱 · 手机演奏 2.1.0</title>''')
 sub('</style>',(here/'mobile.css').read_text('utf8')+'</style>')
-html=html[:html.index('<header>')]+'''<header><strong>♫ 听谱</strong><span class="tag">测试版 2.0.3-beta.1</span><small class="push">七键编配</small></header>
+html=html[:html.index('<header>')]+'''<header><strong>♫ 听谱</strong><span class="tag">手机演奏 2.1.0</span><small class="push">乐器与地砖</small></header>
 <main>
 <div id="pages"><button class="on">曲库</button><button>转谱</button><button>乐谱与演奏</button></div>
 <div id="now" class="row" style="margin-bottom:16px">'''+html[html.index('<b id="currentName">'):]

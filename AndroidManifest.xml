@@ -1,11 +1,11 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.xingbumusic.tingpu.beta" android:versionCode="15" android:versionName="2.0.3-beta.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.xingbumusic.tingpu" android:versionCode="21" android:versionName="2.1.0">
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
- <application android:label="听谱 · 测试版" android:icon="@drawable/ic_note" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false" android:largeHeap="true">
+ <application android:label="听谱 · 自动演奏" android:icon="@drawable/ic_note" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false" android:largeHeap="true">
  <activity android:name="com.xingbumusic.tingpu.Main" android:exported="true" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout|uiMode|density" android:windowSoftInputMode="adjustResize">
  <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
  </activity>
- <service android:name="com.xingbumusic.tingpu.Player" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:label="听谱测试版 · 按谱点按" android:exported="true">
+ <service android:name="com.xingbumusic.tingpu.Player" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:label="听谱 · 按谱点按" android:exported="true">
  <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
  <meta-data android:name="android.accessibilityservice" android:resource="@xml/play"/>
  </service></application></manifest>

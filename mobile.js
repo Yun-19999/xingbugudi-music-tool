@@ -85,7 +85,7 @@ for(const [i,m] of catalog.entries()){
 // Mirror just the saved score data. Neither media nor WebView references
 // are needed by the overlay after the activity leaves the foreground.
 function syncShelf(items){
- const saved=items.slice().sort((a,b)=>b.updated-a.updated).map(item=>{
+ const saved=items.filter(item=>item.kind!=='tiles').sort((a,b)=>b.updated-a.updated).map(item=>{
   const ids=item.ensemble?item.group:[item.solo]
   return {id:item.id,name:item.name,bpm:Number(item.bpm),div:Number(item.division||1),
    legato:item.legato!==false,ensemble:!!item.ensemble,updated:item.updated,
@@ -103,6 +103,7 @@ if(['24','48','72'].includes(storedRelease))$('release').value=storedRelease
 $('release').onchange=()=>localStorage.setItem('tingpu.keyRelease',$('release').value)
 $('enable').onclick=()=>Phone.enable()
 $('arm').onclick=()=>{
+ if(tileMode)return
  try{
   if(busy||analyzing)throw Error('请等待转谱完成')
   ensureTracks([current])
